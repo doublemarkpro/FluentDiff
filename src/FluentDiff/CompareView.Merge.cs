@@ -123,6 +123,7 @@ public sealed partial class CompareView
     }
     void RefreshMerge()
     {
+        RefreshRulesButton();
         if(InThree){RefreshThreeState();return;}
         bool active=_merge!=null,editing=EditingText;
         bool free=_work==null&&!IsSaving;
@@ -195,7 +196,7 @@ public sealed partial class CompareView
 
     // Stage both the mutation and its alignment. Cancellation or validation
     // failure leaves the last rendered pair and its undo cursor intact.
-    void Recompare(Action<MergeSession> mutate,TextOptions? rules=null,bool swap=false,bool advance=false,bool? save=null)
+    void Recompare(Action<MergeSession> mutate,TextOptions? rules=null,bool swap=false,bool advance=false,bool? save=null,CompareRules? profile=null)
     {
         if(_merge is not {} original||_comparison is not {} before||_work!=null||IsSaving)return;
         int old=_hunk,anchor=before.Hunks.Count==0?0:before.Hunks[old];
@@ -217,6 +218,8 @@ public sealed partial class CompareView
             token.ThrowIfCancellationRequested();
             if(EditingText)EndEditor();
             _merge=m;_comparison=diff;_docL=l;_docR=r;_textOptions=options;
+            if(profile!=null)SetRules(profile);
+            else if(rules!=null)SyncRuleToggles();
             if(swap)
             {
                 (_left,_right)=(_right,_left);

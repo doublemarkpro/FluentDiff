@@ -208,7 +208,7 @@ public sealed partial class CompareView
         if(SyncRows.SelectedItem is SyncEntry {Blocked:false,Row.IsDirectory:false,Row.LeftPath:{} l,Row.RightPath:{} r})
         {
             _rescan=true;
-            _window.OpenPair(l,r);
+            _window.OpenPair(l,r,_rules);
         }
     }
     bool HandleSyncKey(VirtualKey key,bool ctrl,bool alt)

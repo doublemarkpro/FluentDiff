@@ -19,7 +19,8 @@ public sealed partial class CompareView
             if(IsFolder)
             {
                 scope.Content="仅导出当前列表中的项目";
-                description="默认导出完整目录结果。仅列相对路径、大小和状态，排除已识别的敏感项。";
+                scope.IsChecked=_pathFilter!=null;
+                description=(_pathFilter==null?"默认导出完整目录结果。":"已启用路径过滤，取消勾选将导出完整目录。")+"仅列相对路径、大小和状态，排除已识别的敏感项。";
             }
             else if(_pixels is {} image)
             {

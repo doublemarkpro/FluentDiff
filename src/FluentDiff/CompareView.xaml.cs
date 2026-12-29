@@ -77,6 +77,7 @@ public sealed partial class CompareView : UserControl
         Quick.Children.Add(Ui.Button("选择文件夹","\uE8B7",()=>Pick(true,true,true)));
         Quick.Children.Add(Ui.Button("粘贴文本","\uE77F",Edit));
         Quick.Children.Add(Ui.Button("同步示例","\uE895",OpenSyncSample,"在临时副本中预览同步与冲突处理"));
+        RuleButton.Click+=async (_,_)=>await EditRulesAsync();
         HideBuild.Click+=(_,_)=>RenderFolder();
         _debounce.Tick+=(_,_)=>{
             _debounce.Stop();
@@ -86,6 +87,7 @@ public sealed partial class CompareView : UserControl
         };
         Search.TextChanged+=(_,_)=>{if(!_changing){_debounce.Stop();_debounce.Start();}};
         SetupFolders();SetupText();SetupMerge();SetupEngineering();SetupImages();SetupTools();SetupSync();SetupThree();
+        Advanced.Children.Add(Ui.Button("资源管理器右键菜单","\uE8B7",async ()=>await _window.ShowExplorerAsync()));
         RefreshTheme();
         Display(Page.Home);
         LoadRecent();
@@ -151,7 +153,7 @@ public sealed partial class CompareView : UserControl
         _debounce.Stop();
         Alert.Visibility=Visibility.Collapsed;
         bool folder=IsFolder,file=page==Page.File,input=page==Page.Input;
-        Welcome.Visibility=Visible(page==Page.Home); Editing.Visibility=Visible(input);
+        HomeScroll.Visibility=Welcome.Visibility=Visible(page==Page.Home); Editing.Visibility=Visible(input);
         DirectoryPanel.Visibility=Visible(folder);FilePanel.Visibility=Visible(file&&!InEngineering&&!InImages);
         SyncPanel.Visibility=Visible(InSync);
         ThreePanel.Visibility=Visible(InThree);
@@ -238,7 +240,7 @@ public sealed partial class CompareView : UserControl
     void CompareInput()
     {
         _paste=true;_left=_right=null;ResetEngineering();
-        _textOptions=new();ShowComparison();
+        _textOptions=_rules.Apply(new());ShowComparison();
     }
 
     void AlertUser(string message)
@@ -334,7 +336,9 @@ public sealed partial class CompareView : UserControl
         {
             bool left=e.GetPosition(Shell).X<ActualWidth/2;
             var items=await e.DataView.GetStorageItemsAsync();
-            if(items.Count==3&&_page==Page.Home)ChooseThree(items[0].Path,items[1].Path,items[2].Path);
+            if(items.Count==1&&_page==Page.Home&&items[0].Path.EndsWith(".fluentdiff",StringComparison.OrdinalIgnoreCase))
+                await _window.ImportSessionAsync(items[0].Path);
+            else if(items.Count==3&&_page==Page.Home)ChooseThree(items[0].Path,items[1].Path,items[2].Path);
             else if(items.Count==2)LoadPaths(items[0].Path,items[1].Path);
             else if(items.Count==1)Place(items[0].Path,left);
             else AlertUser("请拖入一项或两项，也可在首页拖入三个文件。");
@@ -371,9 +375,10 @@ public sealed partial class CompareView : UserControl
         _folders=null;_comparison=null;_filterText="";_folderFilter=0;_folds.Clear();_restoreTop=null;
         _sortColumn=-1;_descending=false;_folderStart=0;_restoreTop=null;
         Entries.ItemsSource=null;Lines.ItemsSource=null;_visible=[];
-        _textOptions=new();_only=false;_fromFolder=false;
+        _textOptions=_rules.Apply(new());_only=false;_fromFolder=false;
     }
-    void RunPaths()
+    void RunPaths()=>RunPaths(null);
+    void RunPaths(CompareTab? restore)
     {
         if(BlockReplacement())return;
         Run(async token=>{
@@ -390,18 +395,20 @@ public sealed partial class CompareView : UserControl
             },token);
             token.ThrowIfCancellationRequested();
             if(input!=(LeftPath.Text,RightPath.Text)){Status.Text="路径已修改，请按 Enter 重新比较";return;}
+            if(restore!=null&&directory!=(restore.Kind=="Folders"))throw new IOException("路径类型已变化，请手动核对。");
             _paste=false;ClearData();_rootL=a;_rootR=b;
-            Remember(a,b);
+            if(restore!=null)RestoreSettings(restore);
+            else Remember(a,b);
             if(directory)
             {
-                await Scan(token);
+                await Scan(token,restore);
                 if(a==_syncSampleLeft&&_folders is {Cancelled:false}&&!token.IsCancellationRequested&&_launchSyncSample)
                 {
                     _launchSyncSample=false;
                     await BuildSyncPreview(SyncMode.TwoWay,_visible.Select(x=>x.Id).ToHashSet(),null,token);
                 }
             }
-            else{_left=a;_right=b;await LoadComparison(token,true);}
+            else{_left=a;_right=b;await LoadComparison(token,true);if(restore!=null&&!token.IsCancellationRequested)RestorePosition(restore);}
         });
     }
     async void RefreshCurrent()
@@ -452,7 +459,7 @@ public sealed partial class CompareView : UserControl
             else (focus==LeftPath?RightPath:LeftPath).Focus(FocusState.Programmatic);
         }
         else if(ctrl&&key==VirtualKey.Enter&&IsFolder&&Entries.SelectedItem is FolderRow {IsDirectory:false,LeftPath:{} l,RightPath:{} r}&&Open.IsEnabled)
-            _window.OpenPair(l,r);
+            _window.OpenPair(l,r,_rules);
         else if(ctrl&&key==VirtualKey.Enter&&_page==Page.Input)CompareInput();
         else if(key==VirtualKey.F5)RefreshCurrent();
         else if(ctrl&&key==VirtualKey.T&&ToolsButton.IsEnabled&&ToolsButton.Visibility==Visibility.Visible)ToolsButton.Flyout.ShowAt(ToolsButton);

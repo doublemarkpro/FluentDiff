@@ -7,7 +7,10 @@ public sealed record TextOptions(
     bool IgnoreTrailingWhitespace = false,
     bool IgnoreLineEndings = false,
     TextCodec LeftEncoding = TextCodec.Auto,
-    TextCodec RightEncoding = TextCodec.Auto);
+    TextCodec RightEncoding = TextCodec.Auto,
+    bool IgnoreCase = false,
+    bool IgnoreWhitespace = false,
+    string IgnorePattern = "");
 
 // Source line numbers start at 1. An alignment gap has number 0 and offset -1.
 public sealed record TextDiffRow(
@@ -88,9 +91,9 @@ public static class TextComparer
             throw new InvalidDataException("单侧文本超过 33,554,432 个 UTF-16 代码单元的预览上限。");
         // Intern full comparison keys once. The inner loop compares integer IDs,
         // independent of line length. Keep the original spelling for display and copy.
-        var keys = new Dictionary<string, int>(StringComparer.Ordinal);
-        var a = Split(left, "左", keys, rules, token);
-        var b = Split(right, "右", keys, rules, token);
+        var keys = new TextKeys(rules);
+        var a = Split(left, "左", keys, token);
+        var b = Split(right, "右", keys, token);
         var alignment = new LineAlignment(a.Lines, b.Lines, keys.Count, rules, token);
         alignment.Run();
         return new(alignment.Rows, alignment.Hunks, same, encA, encB, a.Ending, b.Ending,
@@ -100,8 +103,7 @@ public static class TextComparer
     internal readonly record struct Line(int Id, int Offset, string Text, string Ending);
     private sealed record Document(List<Line> Lines, string Ending, bool HasLongLines);
 
-    private static Document Split(string source, string side, Dictionary<string, int> keys,
-        TextOptions rules, CancellationToken token)
+    private static Document Split(string source, string side, TextKeys keys, CancellationToken token)
     {
         var lines = new List<Line>();
         string summary = "";
@@ -122,9 +124,7 @@ public static class TextComparer
             }
             string text = source.Substring(start, length);
             if (length > 65536) hasLongLines = true;
-            string key = rules.IgnoreTrailingWhitespace ? text.TrimEnd() : text;
-            if (!keys.TryGetValue(key, out int id)) keys.Add(key, id = keys.Count + 1);
-            lines.Add(new(id, start, text, ending));
+            lines.Add(new(keys.Intern(text, token), start, text, ending));
             start = end + ending.Length;
         }
         return new(lines, summary.Length == 0 ? "无" : summary, hasLongLines);

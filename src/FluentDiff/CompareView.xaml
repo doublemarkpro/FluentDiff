@@ -56,6 +56,9 @@
    </Grid>
    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
     <DropDownButton x:Name="ModeButton" Margin="10,0,0,0" FontSize="13" AutomationProperties.Name="比较方式" ToolTipService.ToolTip="切换比较方式"/>
+    <Button x:Name="RuleButton" Margin="7,0,0,0" AutomationProperties.Name="比较规则" ToolTipService.ToolTip="比较规则与路径过滤器 (Ctrl+R)" Padding="10,6">
+     <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE71C;" FontSize="14"/><TextBlock x:Name="RuleCaption" MaxWidth="111" TextTrimming="CharacterEllipsis" Text="比较规则" FontSize="13"/></StackPanel>
+    </Button>
     <Button x:Name="PreviewSync" Margin="6,0,0,0" AutomationProperties.Name="同步预览" ToolTipService.ToolTip="预览当前目录列表的同步操作 (Ctrl+S)" Padding="10,6" Visibility="Collapsed">
      <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE895;" FontSize="15"/><TextBlock Text="同步预览" FontSize="13"/></StackPanel>
     </Button>
@@ -80,7 +83,8 @@
    <Button x:Name="Dismiss" Grid.Column="1" Style="{StaticResource Flat}" AutomationProperties.Name="关闭提示"><FontIcon Glyph="&#xE711;" FontSize="13"/></Button>
   </Grid>
   <Grid x:Name="Surface" Grid.Row="3" BorderThickness="0,1">
-   <StackPanel x:Name="Welcome" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" MaxWidth="620">
+   <ScrollViewer x:Name="HomeScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <StackPanel x:Name="Welcome" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" MaxWidth="620" Margin="0,12">
     <Image Source="ms-appx:///Assets/Logo.png" Height="48" Width="48"/>
     <TextBlock Text="拖入两个文件或文件夹" FontSize="21" FontWeight="SemiBold" HorizontalAlignment="Center"/>
     <TextBlock x:Name="Hint" Text="也可以在上方输入左右路径，按 Enter 开始比较" HorizontalAlignment="Center"/>
@@ -88,6 +92,7 @@
     <StackPanel x:Name="Advanced" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10"/>
     <StackPanel x:Name="Recents" HorizontalAlignment="Center" Spacing="4"/>
    </StackPanel>
+   </ScrollViewer>
    <Grid x:Name="Editing" ColumnDefinitions="*,*" ColumnSpacing="10" Padding="12" Visibility="Collapsed">
     <TextBox x:Name="LeftInput" PlaceholderText="粘贴左侧文本" Style="{StaticResource PasteBox}" AutomationProperties.Name="左侧文本"/>
     <TextBox Grid.Column="1" x:Name="RightInput" PlaceholderText="粘贴右侧文本" Style="{StaticResource PasteBox}" AutomationProperties.Name="右侧文本"/>

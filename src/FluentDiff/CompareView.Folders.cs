@@ -43,7 +43,8 @@ public sealed partial class CompareView
         }
         return null;
     }
-    async Task Scan(CancellationToken token)
+    Task Scan(CancellationToken token)=>Scan(token,null);
+    async Task Scan(CancellationToken token,CompareTab? restore)
     {
         Display(Page.Folders);
         FolderEmpty.Text="正在枚举目录…";FolderEmpty.Visibility=Visibility.Visible;
@@ -65,8 +66,13 @@ public sealed partial class CompareView
         var result=await FolderComparer.CompareAsync(_rootL,_rootR,progress,token);
         if(_work?.Token!=token||_closed)return;
         _folders=result;
-        HideBuild.IsChecked=result.ProjectTypes.Count>0;
+        HideBuild.IsChecked=restore?.HideBuild??(result.ProjectTypes.Count>0);
         RenderFolder();
+        if(restore?.Selected is {} selected&&_visible.FindIndex(x=>x.RelativePath==selected) is int index&&index>=0)
+        {
+            FillFolderPage(index,_visible[index]);
+            Entries.ScrollIntoView(_visible[index]);
+        }
         FocusView();
     }
     static string Size(long? n)=>n switch{
@@ -84,6 +90,7 @@ public sealed partial class CompareView
         }
         if(_widthMode==mode)return;
         _widthMode=mode;
+        RefreshRulesButton();
         foreach(var button in CopyActions.Children.OfType<Button>())
             if(button.Content is StackPanel panel&&panel.Children.Last() is TextBlock title)
             {
@@ -181,7 +188,11 @@ public sealed partial class CompareView
             parents[i]=stack.Count>0?stack[^1]:-1;
             if(r.IsDirectory)stack.Add(i);
             if(cat==5)problem++;
-            if(remove&&r.IsIntermediate){hidden++;continue;}
+            if(remove&&r.IsIntermediate||_pathFilter!=null&&!_pathFilter.Matches(r.RelativePath,r.IsDirectory))
+            {
+                if(!r.IsDirectory)hidden++;
+                continue;
+            }
             if(query.Length>0&&!r.RelativePath.Contains(query,StringComparison.OrdinalIgnoreCase))continue;
             if(!r.IsDirectory||cat==5)
             {
@@ -234,7 +245,7 @@ public sealed partial class CompareView
         HideBuild.Visibility=Visible(_folders.ProjectTypes.Count>0||source.Any(x=>x.IsIntermediate));
         string projects=string.Join(" / ",_folders.ProjectTypes);
         Status.Text=(_folders.Cancelled?"已停止　":"")+(projects.Length>0?projects+"　":"")+
-            $"{total:N0} 个文件　{changes:N0} 项差异"+(hidden>0?$"　隐藏 {hidden:N0} 项":"")+
+            $"{total:N0} 个文件　{changes:N0} 项差异"+(hidden>0?$"　隐藏 {hidden:N0} 个文件":"")+
             (problem>0?$"　全局异常或跳过 {problem:N0} 项":"")+(_counts[6]>0?$"　待核验 {_counts[6]:N0} 项":"");
         ToolTipService.SetToolTip(Status,Status.Text);
         ShowEntry();
@@ -347,7 +358,7 @@ public sealed partial class CompareView
         if(r.IsDirectory){ToggleFolder(r);return;}
         if(_work!=null){AlertUser("目录正在核验，请等待完成或点「停止」保留结果。");return;}
         _restoreTop=FindChild<ScrollViewer>(Entries)?.VerticalOffset;
-        _left=r.LeftPath;_right=r.RightPath;_fromFolder=true;_textOptions=new();_only=false;
+        _left=r.LeftPath;_right=r.RightPath;_fromFolder=true;_textOptions=_rules.Apply(new());_only=false;
         ResetEngineering();
         ShowComparison();
     }

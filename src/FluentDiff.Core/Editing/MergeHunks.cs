@@ -59,9 +59,12 @@ public sealed partial class MergeSession
             // With trailing whitespace ignored, a blank LF line may align
             // with a space-only LF line. After a copied CR, retain that source
             // separator whitespace to avoid collapsing two line endings into
-            // one CRLF or introducing an unrequested CRLF change.
+            // one CRLF or introducing an unrequested CRLF change. A regex
+            // can align an empty line with arbitrary content. Never import
+            // that ignored content into untouched context.
             if (after != null && result.Length > 0 && result[^1] == '\r' &&
-                target[cursor] == '\n' && Ending(after, !toLeft) == "\n")
+                target[cursor] == '\n' && Ending(after, !toLeft) == "\n" &&
+                string.IsNullOrWhiteSpace(Content(after, !toLeft)))
                 result.Append(Content(after, !toLeft));
         }
         Append(result, target.AsSpan(cursor), false);

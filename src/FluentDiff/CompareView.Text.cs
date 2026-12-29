@@ -77,7 +77,7 @@ public sealed partial class CompareView
                     if(_work!=null||IsSaving)return;
                     var next=trailing?_textOptions with {IgnoreTrailingWhitespace=!enabled}:_textOptions with {IgnoreLineEndings=!enabled};
                     if(_merge!=null)Recompare(_=>{},next);
-                    else {_textOptions=next;ShowComparison();}
+                    else {_textOptions=next;SyncRuleToggles();ShowComparison();}
                 });
                 if(enabled)b.Background=A.Selection;
                 Actions.Children.Add(b);

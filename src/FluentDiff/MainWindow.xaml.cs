@@ -45,6 +45,8 @@ public sealed partial class MainWindow : Window
         Root.PreviewKeyDown += OnKey;
         Help.Click += async (_,_) => await Dialog(false);
         NewButton.Visibility=MergeTool?Visibility.Collapsed:Visibility.Visible;
+        SessionButton.Visibility=NewButton.Visibility;
+        SessionButton.Click+=async (_,_)=>await ManageSessionsAsync();
         UpdatesButton.Click+=async (_,_)=>{
             if(_dialog||_current?._toolsDialog==true)return;
             _dialog=true;
@@ -57,13 +59,14 @@ public sealed partial class MainWindow : Window
         Refresh();
         Root.Loaded += Start;
         AppWindow.Closing += OnClosing;
-        Closed += (_,_) => { A.Changed -= Refresh; foreach (var view in _tabs) view.Stop(); };
+        Closed += (_,_) => { _noticeTimer.Stop(); Checkpoint(); A.Changed -= Refresh; foreach (var view in _tabs) view.Stop(); };
     }
     void SizeBar()
     {
         double scale = Root.XamlRoot?.RasterizationScale ?? 1;
         CaptionSpace.Width = Math.Max(140, AppWindow.TitleBar.RightInset / scale + 4);
-        TabScroller.MaxWidth = Math.Max(130, Root.ActualWidth - CaptionSpace.Width - 428);
+        SessionLabel.Visibility=Ui.Visible(Root.ActualWidth>=870);
+        TabScroller.MaxWidth = Math.Max(104, Root.ActualWidth - CaptionSpace.Width - (Root.ActualWidth>=870?472:435));
     }
     void Start(object sender, RoutedEventArgs e)
     {
@@ -77,7 +80,11 @@ public sealed partial class MainWindow : Window
         };
         SizeBar();
         var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        _skipCheckpoint=MergeTool||args is ["--difftool" or "--explorer-left",..];
         var view = NewTab();
+        if (HandleExplorerArgs(args, view)) return;
+        if (args is ["--session",var session]) { _=ImportSessionAsync(session);return; }
+        if (args is [var file]&&file.EndsWith(".fluentdiff",StringComparison.OrdinalIgnoreCase)){_=ImportSessionAsync(file);return;}
         if (args is ["--three-demo"]) view.OpenThreeDemo();
         else if (args is ["--three",var basis,var local,var remote]) view.OpenThree(basis,local,remote);
         else if (args is ["--three" or "--mergetool",var b,var l1,var r1,var dest]) view.OpenThree(b,l1,r1,dest);
@@ -107,7 +114,12 @@ public sealed partial class MainWindow : Window
         RenderTabs();
     }
     void NewClicked(object sender,RoutedEventArgs e) => NewTab();
-    internal void OpenPair(string left,string right)=>NewTab().LoadPaths(left,right);
+    internal void OpenPair(string left,string right,CompareRules? rules=null)
+    {
+        var view=NewTab();
+        if(rules!=null)view.SetRules(rules);
+        view.LoadPaths(left,right);
+    }
     internal bool SyncRunning=>_tabs.Any(v=>v.SyncRunning);
     internal bool SyncBlocked(IReadOnlySet<string> paths)=>_tabs.Any(v=>v.IsSaving||v.HasPendingFile(paths));
     internal void OpenEngineering()=>OpenEngineering(NewTab());
@@ -207,9 +219,9 @@ public sealed partial class MainWindow : Window
         {
             if (settings) await A.ShowAsync(Root.XamlRoot);
             else await new ContentDialog {
-                XamlRoot=Root.XamlRoot, RequestedTheme=A.Theme, Title="FluentDiff  0.6.0",
+                XamlRoot=Root.XamlRoot, RequestedTheme=A.Theme, Title="FluentDiff  0.7.0",
                 Content=new TextBlock { TextWrapping=TextWrapping.Wrap, LineHeight=27, Text=
-                  "拖入两个文件或目录开始比较。三方比较可拖入三个文件，核对基准、本地和传入版本。F7 / F8 定位冲突，全部解决后按 Ctrl+S 保存。\n\nCtrl+N　新建比较　　　Ctrl+W　关闭当前比较\nCtrl+Tab　切换比较　　Ctrl+,　个性化\nEnter　打开选中项　　 Esc　返回或关闭查找\nF7 / F8　上一处 / 下一处差异（也可用 Alt+↑ / ↓）\nAlt+Home / End　第一处 / 最后一处差异\nCtrl+F　筛选或定位　　F5　重新比较\nCtrl+D　仅看差异　　　Ctrl+Shift+S　交换左右\nAlt+← / →　将当前差异块复制到左侧 / 右侧\nCtrl+Z / Y　撤销 / 重做　　Ctrl+S　保存或同步预览\nCtrl+Enter　比较、应用编辑或核对同步计划\n同步预览中，Alt+← / → 设定方向，F7 / F8 定位冲突。\nCtrl+E　导出报告　　　Ctrl+T　外部工具\nCtrl+0 / 1　适应窗口 / 实际大小\n滚轮缩放图片，拖动平移，点击差异区域定位。\n\n固件偏移使用十六进制。BIN 填基址，HEX 填地址增量。" },
+                  "拖入两个文件或目录开始比较。三方比较可拖入三个文件，核对基准、本地和传入版本。F7 / F8 定位冲突，全部解决后按 Ctrl+S 保存。\n\nCtrl+O　会话管理　　　Ctrl+Alt+S　保存会话\nCtrl+R　比较规则　　　首页可启用资源管理器右键菜单\nCtrl+N　新建比较　　　Ctrl+W　关闭当前比较\nCtrl+Tab　切换比较　　Ctrl+,　个性化\nEnter　打开选中项　　 Esc　返回或关闭查找\nF7 / F8　上一处 / 下一处差异（也可用 Alt+↑ / ↓）\nAlt+Home / End　第一处 / 最后一处差异\nCtrl+F　筛选或定位　　F5　重新比较\nCtrl+D　仅看差异　　　Ctrl+Shift+S　交换左右\nAlt+← / →　将当前差异块复制到左侧 / 右侧\nCtrl+Z / Y　撤销 / 重做　　Ctrl+S　保存或同步预览\nCtrl+Enter　比较、应用编辑或核对同步计划\n同步预览中，Alt+← / → 设定方向，F7 / F8 定位冲突。\nCtrl+E　导出报告　　　Ctrl+T　外部工具\nCtrl+0 / 1　适应窗口 / 实际大小\n滚轮缩放图片，拖动平移，点击差异区域定位。\n\n固件偏移使用十六进制。BIN 填基址，HEX 填地址增量。" },
                 CloseButtonText="知道了" }.ShowAsync();
         }
         catch (Exception ex) { App.Log(ex); }
@@ -221,7 +233,10 @@ public sealed partial class MainWindow : Window
         static bool Key(VirtualKey k) => (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(k)&CoreVirtualKeyStates.Down)!=0;
         bool ctrl=Key(VirtualKey.Control),shift=Key(VirtualKey.Shift),alt=Key(VirtualKey.Menu);
         e.Handled=true;
-        if (ctrl && e.Key==VirtualKey.N) { if(!MergeTool)NewTab(); }
+        if (!MergeTool&&ctrl&&e.Key==VirtualKey.O) await ManageSessionsAsync();
+        else if (!MergeTool&&ctrl&&alt&&e.Key==VirtualKey.S) await ManageSessionsAsync(true);
+        else if (!MergeTool&&ctrl&&e.Key==VirtualKey.R) await _current.EditRulesAsync();
+        else if (ctrl && e.Key==VirtualKey.N) { if(!MergeTool)NewTab(); }
         else if (ctrl && e.Key==VirtualKey.W) CloseView(_current);
         else if (ctrl && e.Key==VirtualKey.Tab) ActivateView(_tabs[(_tabs.IndexOf(_current)+(shift?_tabs.Count-1:1))%_tabs.Count]);
         else if (e.Key==VirtualKey.F1 || (ctrl && (int)e.Key==188)) await Dialog(e.Key!=VirtualKey.F1);

@@ -113,3 +113,52 @@ begin
     ReportFailure(Result);
   end;
 end;
+
+{ Explorer integration is opt-in inside the app. A portable copy may now own
+  the menu. Never delete a foreign command, value or subtree on uninstall. }
+procedure NotifyExplorer(EventId: Integer; Flags: Cardinal; Item1, Item2: THandle);
+  external 'SHChangeNotify@shell32.dll stdcall uninstallonly';
+
+procedure DeleteEmptyMenuKey(const Key: string);
+var
+  Values: TArrayOfString;
+begin
+  if RegGetValueNames(HKCU, Key, Values) and (GetArrayLength(Values) = 0) then
+    RegDeleteKeyIfEmpty(HKCU, Key);
+end;
+
+procedure RemoveExplorerVerb(const Kind, Verb, Arg: string; var Changed: Boolean);
+var
+  Key, Exe, Owner, Command: string;
+begin
+  Key := 'Software\Classes\' + Kind + '\shell\FluentDiff.' + Verb;
+  Exe := ExpandConstant('{app}\{#AppExe}');
+  if not RegQueryStringValue(HKCU, Key, 'FluentDiffOwner', Owner) or
+     (CompareText(Owner, Exe) <> 0) then Exit;
+  if RegKeyExists(HKCU, Key + '\command') then begin
+    if not RegQueryStringValue(HKCU, Key + '\command', '', Command) or
+       (CompareText(Command, '"' + Exe + '" ' + Arg + ' "%1"') <> 0) then Exit;
+    RegDeleteValue(HKCU, Key + '\command', '');
+    DeleteEmptyMenuKey(Key + '\command');
+  end;
+  if (Kind = '*') and (Verb = 'SelectLeft') then RegDeleteValue(HKCU, Key, 'LeftSelection');
+  RegDeleteValue(HKCU, Key, '');
+  RegDeleteValue(HKCU, Key, 'Icon');
+  RegDeleteValue(HKCU, Key, 'MultiSelectModel');
+  RegDeleteValue(HKCU, Key, 'FluentDiffOwner');
+  DeleteEmptyMenuKey(Key);
+  Changed := True;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Changed: Boolean;
+begin
+  if CurUninstallStep <> usPostUninstall then Exit;
+  Changed := False;
+  RemoveExplorerVerb('*', 'SelectLeft', '--explorer-left', Changed);
+  RemoveExplorerVerb('*', 'Compare', '--explorer-compare', Changed);
+  RemoveExplorerVerb('Directory', 'SelectLeft', '--explorer-left', Changed);
+  RemoveExplorerVerb('Directory', 'Compare', '--explorer-compare', Changed);
+  if Changed then NotifyExplorer($08000000, $2000, 0, 0);
+end;

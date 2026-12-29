@@ -3,7 +3,7 @@
 .SYNOPSIS
 生成一个安装程序、轻量版和便携版更新包、文件级差分包、签名更新清单和本地 SHA256SUMS.txt。只生成本地文件，不上传。
 .EXAMPLE
-pwsh -File tools/Publish.ps1 -Version 0.6.0 -OutputDirectory artifacts/release-0.6 -SigningKeyPath $env:FLUENTDIFF_KEY
+pwsh -File tools/Publish.ps1 -Version 0.7.0 -OutputDirectory artifacts/release-0.7.0 -SigningKeyPath $env:FLUENTDIFF_KEY -PreviousVersion 0.6.0 -PreviousDirectory artifacts/release-0.6.0
 .DESCRIPTION
 密钥须为仓库外的 ECDSA P-256 PKCS#8 PEM，公钥须与 ReleaseKey.cs 一致。
 默认在常用安装目录查找 Inno Setup 7 或 6。可用 -IsccPath 指定 ISCC.exe，或用 -SkipSetup 跳过安装包。
@@ -257,7 +257,11 @@ function New-ReleaseDelta([string] $Directory, [string] $Id, [object[]] $Files, 
     }
     if (-not $old.ContainsKey('FluentDiff.exe')) { throw "$Id 的上版文件列表中没有 FluentDiff.exe。" }
     $changed = @(foreach ($entry in $Files) {
-        if (-not $old.ContainsKey($entry.name) -or $old[$entry.name].sha256 -ne $entry.sha256) { $entry }
+        # 0.6 reconstructs omitted files from disk and verifies their hashes.
+        # Ship sample originals so an edited example cannot force a full download.
+        # Apply preserves existing samples, including user changes.
+        if ($entry.name.StartsWith('Samples/', [StringComparison]::OrdinalIgnoreCase) -or
+            -not $old.ContainsKey($entry.name) -or $old[$entry.name].sha256 -ne $entry.sha256) { $entry }
         [void]$old.Remove($entry.name)
     })
     $patch = New-ReleaseArchive (Join-Path $Directory "$Id-from-$From.zip") (Join-Path $Directory $Id) $changed ''
@@ -318,7 +322,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "$id 发布失败，退出码 $LASTEXITCODE。" }
         foreach ($required in 'FluentDiff.exe', 'FluentDiff.dll', 'FluentDiff.pri', 'App.xbf', 'MainWindow.xbf', 'CompareView.xbf',
                               'FluentDiff.Core.dll', 'FluentDiff.Engineering.dll', 'FluentDiff.runtimeconfig.json',
-                              'FluentDiff.deps.json', 'Assets/FluentDiff.ico') {
+                              'FluentDiff.deps.json', 'Assets/FluentDiff.ico', 'Controls/UpdateDialog.xbf', 'Controls/UpdateArt.xbf') {
             if (-not [IO.File]::Exists((Join-Path $folder $required))) { throw "$id 缺少 $required。" }
         }
         $exe = Join-Path $folder 'FluentDiff.exe'

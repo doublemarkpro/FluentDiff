@@ -73,8 +73,12 @@ public static class ComparisonReports
             summary.Insert(0, new("按当前规则", Equal(result.TextEqual)));
             summary.Add(new("左侧编码与换行", $"{result.LeftEncoding} · {result.LeftLineEnding}"));
             summary.Add(new("右侧编码与换行", $"{result.RightEncoding} · {result.RightLineEnding}"));
-            description = (options.IgnoreTrailingWhitespace ? "忽略行尾空白" : "保留行尾空白") +
+            description = (options.IgnoreWhitespace ? "忽略横向空白" :
+                options.IgnoreTrailingWhitespace ? "忽略行尾空白" : "保留行尾空白") +
                 (options.IgnoreLineEndings ? "，忽略换行符。" : "，保留换行符。");
+            if (options.IgnoreCase) description += "忽略大小写。";
+            // The expression itself may contain private identifiers or text.
+            if (!string.IsNullOrEmpty(options.IgnorePattern)) description += "按正则忽略匹配片段。";
             if (result.IsCoarse) description += "部分区间使用粗略对齐。";
         }
         description += includeContent ? "已附上差异行原文。" : "未附上原文。";
