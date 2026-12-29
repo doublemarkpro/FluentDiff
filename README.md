@@ -2,11 +2,22 @@
 
 Windows x64 上的 WinUI 3 比较与合并工具。支持大文件分块核对、批量比较、命令行自动化、压缩包、Excel / CSV、JSON / XML、资源管理器右键比较、多标签会话、自定义规则与过滤器、三方合并、Git 冲突、目录双向同步、文本编辑、图片叠加、像素差异、二进制、HEX/BIN 按地址比较、MAP 内存分析和离线报告。
 
-**[下载安装程序](https://github.com/doublemarkpro/FluentDiff/releases/latest/download/FluentDiff-Setup-x64.exe)**　·　[0.9.0 便携版](https://github.com/doublemarkpro/FluentDiff/releases/download/v0.9.0/FluentDiff-win-x64.zip)　·　[更新记录](https://github.com/doublemarkpro/FluentDiff/releases/latest)　·　[MIT 许可证](LICENSE)
+**[下载安装程序](https://github.com/doublemarkpro/FluentDiff/releases/latest/download/FluentDiff-Setup-x64.exe)**　·　[1.0.0 便携版](https://github.com/doublemarkpro/FluentDiff/releases/download/v1.0.0/FluentDiff-win-x64.zip)　·　[更新记录](https://github.com/doublemarkpro/FluentDiff/releases/latest)　·　[MIT 许可证](LICENSE)
 
 [查看窄窗口布局](docs/screenshots/batch-narrow.png)　·　[开发与验收](docs/开发与验收.md)　·　[发布与更新](docs/发布.md)
 
-## 0.9 新功能
+## 1.0 正式版
+
+![FluentDiff 1.0 比较首页](docs/screenshots/home.png)
+
+在首页选择文件、文件夹、粘贴文本、三方比较或批量比较。拖入两个文件可直接开始，拖入三个文件可进入三方比较。想先试用时，点「打开示例」再双击 `Core/config.h`。按 **F1** 查看[快捷键](docs/screenshots/shortcuts.png)。
+
+- **比较和定位**　优化重复行、长标识符和大文件批量统计，切换差异时复用右侧概览标记。目录按 F5 刷新后保留筛选、排序和所选路径。
+- **编辑和保存**　查找无结果时停用当前块的定向复制。文件保存期间固定父目录，防止目标位置意外变化。Git 暂存保持对已核验内容的读取保护。
+- **批量任务**　按路径筛选的目录任务跳过不匹配的普通文件。执行前可打开详情核对首列对齐。命令行会提前检查报告路径和格式。
+- **布局**　统一图标与文字间距，校准文本表头和正文分隔线。同名文件缩短路径时优先显示不同的目录名。[查看窄窗口文本比较](docs/screenshots/text-narrow.png)
+
+## 批量任务与自动化
 
 ### 批量比较
 
@@ -144,8 +155,8 @@ JSON 按键路径和数组下标比较，区分数值、字符串、布尔和空
 | 版本 | 适用情况 |
 | --- | --- |
 | [安装版](https://github.com/doublemarkpro/FluentDiff/releases/latest) | 推荐。按当前用户安装，缺少运行库时先列出明细，确认后从 Microsoft 下载 |
-| [便携版](https://github.com/doublemarkpro/FluentDiff/releases/download/v0.9.0/FluentDiff-win-x64.zip) | 自带 .NET 和 Windows App Runtime。完整解压到独立目录，运行 `FluentDiff.exe` |
-| [轻量版](https://github.com/doublemarkpro/FluentDiff/releases/download/v0.9.0/FluentDiff-lite-x64.zip) | 已安装 x64 .NET Runtime 11.0.1 或同系列更新补丁、Windows App Runtime 2.7 和 VC++ 运行库 |
+| [便携版](https://github.com/doublemarkpro/FluentDiff/releases/download/v1.0.0/FluentDiff-win-x64.zip) | 自带 .NET 和 Windows App Runtime。完整解压到独立目录，运行 `FluentDiff.exe` |
+| [轻量版](https://github.com/doublemarkpro/FluentDiff/releases/download/v1.0.0/FluentDiff-lite-x64.zip) | 已安装 x64 .NET Runtime 11.0.1 或同系列更新补丁、Windows App Runtime 2.7 和 VC++ 运行库 |
 
 点标题栏右上角的「检查更新」，从 GitHub Releases 读取签名清单。确认更新后优先使用适用的差分包，也支持回退至完整包。安装前会检查未保存的编辑、同步选择和同目录其他实例。更新保留现有示例文件。
 
@@ -317,13 +328,14 @@ JSON 按键路径和数组下标比较，区分数值、字符串、布尔和空
 
 ## 从源码构建
 
-安装 .NET 11 SDK 和 Git for Windows 后，在仓库根目录用 PowerShell 7 运行 `.\build.ps1`。脚本还原、编译并运行核心测试，在 `artifacts` 下生成依赖运行库的开发包 `FluentDiff-0.9.0-win-x64.zip` 和 SHA-256 校验文件。单独测试可运行 `dotnet run --project tests\FluentDiff.Tests`、`dotnet run --project tests\Updater`。制作安装程序和双版本更新包见 [发布指南](docs/发布.md)。
+安装 .NET 11 SDK 和 Git for Windows 后，在仓库根目录用 PowerShell 7 运行 `.\build.ps1`。脚本还原、编译并运行核心测试，在 `artifacts` 下生成依赖运行库的开发包 `FluentDiff-1.0.0-win-x64.zip` 和 SHA-256 校验文件。单独测试可运行 `dotnet run --project tests\FluentDiff.Tests`、`dotnet run --project tests\Updater`。制作安装程序和双版本更新包见 [发布指南](docs/发布.md)。
 
 桌面回归可在 Windows PowerShell 5.1 中运行以下命令。脚本会启动独立窗口，使用 UI Automation 校验交互，结束后关闭测试实例。
 
 ```powershell
-$exe = Resolve-Path .\artifacts\FluentDiff-0.9.0-win-x64\FluentDiff.exe
+$exe = Resolve-Path .\artifacts\FluentDiff-1.0.0-win-x64\FluentDiff.exe
 .\tests\FluentDiff.UI.Tests\Smoke.ps1 -Exe $exe -Extended
+.\tests\FluentDiff.UI.Tests\Layout.ps1 -Exe $exe
 .\tests\FluentDiff.UI.Tests\Batch.ps1 -Exe $exe
 .\tests\FluentDiff.UI.Tests\Stream.ps1 -Exe $exe
 .\tests\FluentDiff.UI.Tests\CommandLine.ps1 -Exe $exe
