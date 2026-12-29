@@ -88,6 +88,19 @@ public static class StructureTests
             File.WriteAllText(left, "<?xml version='1.0' encoding='utf-16'?><值>电压</值>", Encoding.Unicode);
             File.WriteAllText(right, "<值>电压</值>");
             Check(StructureComparer.Compare(left, right, xml).Rows.Single().Change == DocumentChange.Same, "XML encoding");
+            Check(StructureComparer.Compare(left, left, xml).Rows.Single().Change == DocumentChange.Same, "same XML input");
+            if (OperatingSystem.IsWindows())
+            {
+                File.WriteAllText(left, "<unclosed>");
+                // With the right side busy we must reject the pair before parsing the malformed left side.
+                using var writer = File.Open(right, FileMode.Open, FileAccess.Write, FileShare.Read);
+                try
+                {
+                    StructureComparer.Compare(left, right, xml);
+                    throw new InvalidOperationException("Accepted a busy input");
+                }
+                catch (IOException) { }
+            }
 
             Reject(() => Diff("{}", """{"a":0,"\u0061":1}"""), "重复键");
             Reject(() => Diff("{}","{\n  \"x\": ]}"), "右侧 JSON 第 2 行");

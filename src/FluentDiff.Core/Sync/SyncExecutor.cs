@@ -16,11 +16,16 @@ public static class SyncExecutor
 {
     private static readonly SemaphoreSlim Gate=new(1,1);
 
-    public static string StateDirectory(string home)=>Path.Combine(Path.GetFullPath(home),"SyncState");
+    public static string StateDirectory(string home)
+    {
+        SyncIO.ValidatePathSpelling(home);
+        return Path.Combine(Path.GetFullPath(home),"SyncState");
+    }
 
     public static void CheckStorage(string left,string right,string home)
     {
         if(!Path.IsPathFullyQualified(home))throw new ArgumentException("同步数据目录需要完整路径。");
+        SyncIO.ValidatePathSpelling(home);
         static string Prefix(string path)=>Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
         string storage=Prefix(home);
         foreach(string root in new[]{Prefix(left),Prefix(right)})

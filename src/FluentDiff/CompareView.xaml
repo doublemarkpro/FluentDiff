@@ -3,7 +3,8 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
  <UserControl.Resources>
   <Style x:Key="Flat" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
-   <Setter Property="Padding" Value="9,3"/><Setter Property="MinHeight" Value="28"/>
+   <Setter Property="Padding" Value="8,0"/><Setter Property="MinHeight" Value="30"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="HorizontalContentAlignment" Value="Center"/>
    <Setter Property="FontSize" Value="13"/>
   </Style>
   <Style x:Key="Box" TargetType="TextBox">
@@ -40,41 +41,41 @@
   </Style>
  </UserControl.Resources>
  <Grid x:Name="Shell" RowDefinitions="Auto,Auto,Auto,*,34" AllowDrop="True" Background="Transparent">
-  <Grid x:Name="Paths" Margin="17,10,17,0" ColumnDefinitions="*,46,*,Auto">
+  <Grid x:Name="Paths" Margin="16,10,16,0" ColumnDefinitions="*,46,*,Auto">
    <Grid x:Name="LeftFrame" ColumnDefinitions="34,*,40" BorderThickness="1" CornerRadius="8">
     <TextBox Grid.Column="1" x:Name="LeftPath" PlaceholderText="拖入文件或目录" AutomationProperties.Name="左侧路径" Style="{StaticResource Box}"/>
     <TextBlock Grid.Column="1" x:Name="LeftTail" Margin="4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
-    <TextBlock Text="左" x:Name="LeftLabel" VerticalAlignment="Center" Margin="13,0,0,0" FontWeight="SemiBold" IsHitTestVisible="False"/>
+    <TextBlock Text="左" x:Name="LeftLabel" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="4,0,0,0" TextLineBounds="Tight" FontWeight="SemiBold" IsHitTestVisible="False"/>
     <Button Grid.Column="2" x:Name="PickLeft" HorizontalAlignment="Right" Style="{StaticResource Flat}" Margin="0,0,4,0" ToolTipService.ToolTip="选择左侧文件或目录" AutomationProperties.Name="浏览左侧"><FontIcon Glyph="&#xE8B7;" FontSize="16"/></Button>
    </Grid>
    <Button Grid.Column="1" x:Name="SwapButton" Style="{StaticResource Flat}" HorizontalAlignment="Center" AutomationProperties.Name="交换左右" ToolTipService.ToolTip="交换左右 (Ctrl+Shift+S)"><FontIcon Glyph="&#xE8AB;" FontSize="18"/></Button>
    <Grid Grid.Column="2" x:Name="RightFrame" ColumnDefinitions="34,*,40" BorderThickness="1" CornerRadius="8">
     <TextBox Grid.Column="1" x:Name="RightPath" PlaceholderText="拖入文件或目录" AutomationProperties.Name="右侧路径" Style="{StaticResource Box}"/>
     <TextBlock Grid.Column="1" x:Name="RightTail" Margin="4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
-    <TextBlock Text="右" x:Name="RightLabel" VerticalAlignment="Center" Margin="13,0,0,0" FontWeight="SemiBold" IsHitTestVisible="False"/>
+    <TextBlock Text="右" x:Name="RightLabel" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="4,0,0,0" TextLineBounds="Tight" FontWeight="SemiBold" IsHitTestVisible="False"/>
     <Button Grid.Column="2" x:Name="PickRight" HorizontalAlignment="Right" Style="{StaticResource Flat}" Margin="0,0,4,0" ToolTipService.ToolTip="选择右侧文件或目录" AutomationProperties.Name="浏览右侧"><FontIcon Glyph="&#xE8B7;" FontSize="16"/></Button>
    </Grid>
    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
     <ComboBox x:Name="BatchModePicker" Visibility="Collapsed" AutomationProperties.Name="批量比较方式" FontSize="13" Width="116" Height="34" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-    <Button x:Name="BatchAdd" Visibility="Collapsed" Height="34" AutomationProperties.Name="添加任务" Padding="12,0" VerticalContentAlignment="Center">
-     <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><FontIcon Glyph="&#xE710;" FontSize="14"/><TextBlock Text="添加任务" FontSize="13" VerticalAlignment="Center"/></StackPanel>
+    <Button x:Name="BatchAdd" Visibility="Collapsed" Height="34" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="添加任务" Padding="12,0">
+     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"><FontIcon Glyph="&#xE710;" FontSize="14"/><TextBlock Text="添加任务" FontSize="13" TextLineBounds="Tight" VerticalAlignment="Center"/></StackPanel>
     </Button>
     <DropDownButton x:Name="ModeButton" Height="34" VerticalContentAlignment="Center" FontSize="13" AutomationProperties.Name="比较方式" ToolTipService.ToolTip="切换比较方式"/>
-    <Button x:Name="RuleButton" Height="34" AutomationProperties.Name="比较规则" ToolTipService.ToolTip="比较规则与路径过滤器 (Ctrl+R)" Padding="10,0">
-     <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE71C;" FontSize="14"/><TextBlock x:Name="RuleCaption" MaxWidth="111" TextTrimming="CharacterEllipsis" Text="比较规则" FontSize="13"/></StackPanel>
+    <Button x:Name="RuleButton" Height="34" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="比较规则" ToolTipService.ToolTip="比较规则与路径过滤器 (Ctrl+R)" Padding="10,0">
+     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"><FontIcon Glyph="&#xE71C;" FontSize="14"/><TextBlock x:Name="RuleCaption" MaxWidth="111" TextTrimming="CharacterEllipsis" Text="比较规则" FontSize="13" TextLineBounds="Tight" VerticalAlignment="Center"/></StackPanel>
     </Button>
-    <Button x:Name="PreviewSync" Height="34" AutomationProperties.Name="同步预览" ToolTipService.ToolTip="预览当前目录列表的同步操作 (Ctrl+S)" Padding="10,0" Visibility="Collapsed">
-     <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE895;" FontSize="15"/><TextBlock Text="同步预览" FontSize="13"/></StackPanel>
+    <Button x:Name="PreviewSync" Height="34" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="同步预览" ToolTipService.ToolTip="预览当前目录列表的同步操作 (Ctrl+S)" Padding="10,0" Visibility="Collapsed">
+     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"><FontIcon Glyph="&#xE895;" FontSize="15"/><TextBlock Text="同步预览" FontSize="13" TextLineBounds="Tight" VerticalAlignment="Center"/></StackPanel>
     </Button>
-    <Button x:Name="ToolsButton" Height="34" AutomationProperties.Name="外部工具" ToolTipService.ToolTip="外部工具 (Ctrl+T)" Padding="10,0">
-     <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE8A7;" FontSize="14"/><TextBlock x:Name="ToolsCaption" Text="外部工具" FontSize="13"/></StackPanel>
+    <Button x:Name="ToolsButton" Height="34" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="外部工具" ToolTipService.ToolTip="外部工具 (Ctrl+T)" Padding="10,0">
+     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"><FontIcon Glyph="&#xE8A7;" FontSize="14"/><TextBlock x:Name="ToolsCaption" Text="外部工具" FontSize="13" TextLineBounds="Tight" VerticalAlignment="Center"/></StackPanel>
     </Button>
-    <Button x:Name="ExportButton" Height="34" AutomationProperties.Name="导出报告" ToolTipService.ToolTip="导出差异报告 (Ctrl+E)" Padding="10,0">
-     <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE74E;" FontSize="14"/><TextBlock x:Name="ExportCaption" Text="导出报告" FontSize="13"/></StackPanel>
+    <Button x:Name="ExportButton" Height="34" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="导出报告" ToolTipService.ToolTip="导出差异报告 (Ctrl+E)" Padding="10,0">
+     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"><FontIcon Glyph="&#xE74E;" FontSize="14"/><TextBlock x:Name="ExportCaption" Text="导出报告" FontSize="13" TextLineBounds="Tight" VerticalAlignment="Center"/></StackPanel>
     </Button>
    </StackPanel>
   </Grid>
-  <Grid Grid.Row="1" x:Name="CommandBar" ColumnDefinitions="*,Auto" Margin="14,5,14,5" MinHeight="36">
+  <Grid Grid.Row="1" x:Name="CommandBar" ColumnDefinitions="*,Auto" Margin="12,6,12,6" MinHeight="36">
    <ScrollViewer HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" IsTabStop="False">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" x:Name="Actions" Spacing="4"/>
    </ScrollViewer>
@@ -95,7 +96,7 @@
     <TextBlock Text="拖入两个文件或文件夹" FontSize="21" FontWeight="SemiBold" HorizontalAlignment="Center"/>
     <TextBlock x:Name="Hint" Text="也可以在上方输入左右路径，按 Enter 开始比较" HorizontalAlignment="Center"/>
     <StackPanel x:Name="Quick" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10" Margin="0,6,0,0"/>
-    <StackPanel x:Name="Advanced" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10"/>
+    <StackPanel x:Name="Advanced" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="5"/>
     <StackPanel x:Name="Recents" HorizontalAlignment="Center" Spacing="4"/>
    </StackPanel>
    </ScrollViewer>
@@ -118,7 +119,7 @@
      <TextBlock Text="拖入两个项目，或导入 JSON 任务清单" FontSize="13" HorizontalAlignment="Center"/>
      <Button x:Name="BatchExample" Content="使用示例任务" FontSize="13" HorizontalAlignment="Center" Margin="0,4,0,0"/>
     </StackPanel>
-    <Grid x:Name="BatchFooter" Grid.Row="3" ColumnDefinitions="*,Auto" BorderThickness="0,1,0,0" Padding="16,9">
+    <Grid x:Name="BatchFooter" Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="10" BorderThickness="0,1,0,0" Padding="16,7">
      <TextBlock x:Name="BatchDetail" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True"/>
      <StackPanel x:Name="BatchExtras" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"/>
     </Grid>
@@ -135,7 +136,7 @@
     <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Padding="16,6" x:Name="Inspector" BorderThickness="0,1,0,0">
      <TextBlock x:Name="Details" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="13" IsTextSelectionEnabled="True"/>
      <StackPanel Grid.Column="1" x:Name="FolderOperations" Orientation="Horizontal" Spacing="3" Margin="0,0,10,0"/>
-     <Button Grid.Column="2" x:Name="Open" Style="{StaticResource AccentButtonStyle}" Content="查看差异" FontSize="13" Padding="18,4"/>
+     <Button Grid.Column="2" x:Name="Open" Style="{StaticResource AccentButtonStyle}" Content="查看差异" FontSize="13" Height="32" Padding="18,0" VerticalContentAlignment="Center"/>
     </Grid>
    </Grid>
    <Grid x:Name="ThreePanel" Visibility="Collapsed" RowDefinitions="42,*,Auto,0.53*">
@@ -215,8 +216,8 @@
     </Grid>
    </Grid>
    <Grid x:Name="FilePanel" Visibility="Collapsed" RowDefinitions="38,*,Auto,Auto">
-    <Grid x:Name="FileHeader" ColumnDefinitions="*,1,*" BorderThickness="0,0,0,1">
-     <Grid ColumnDefinitions="*,Auto" Padding="14,0,6,0">
+    <Grid x:Name="FileHeader" ColumnDefinitions="*,1,*" Padding="3,0,15,0" BorderThickness="0,0,0,1">
+     <Grid ColumnDefinitions="*,Auto" Padding="12,0,6,0">
       <TextBlock x:Name="FileL" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
        <TextBlock x:Name="InfoL" VerticalAlignment="Center" FontSize="12"/>
@@ -225,7 +226,7 @@
       </StackPanel>
      </Grid>
      <Border Grid.Column="1" x:Name="Divider"/>
-     <Grid Grid.Column="2" ColumnDefinitions="*,Auto" Padding="14,0,6,0">
+     <Grid Grid.Column="2" ColumnDefinitions="*,Auto" Padding="12,0,6,0">
       <TextBlock x:Name="FileR" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
        <TextBlock x:Name="InfoR" VerticalAlignment="Center" FontSize="12"/>
@@ -249,7 +250,7 @@
      <TextBox x:Name="LeftEditor" AutomationProperties.Name="左侧编辑器" Style="{StaticResource CodeBox}"/>
      <TextBox Grid.Column="1" x:Name="RightEditor" AutomationProperties.Name="右侧编辑器" Style="{StaticResource CodeBox}"/>
     </Grid>
-    <Grid Grid.Row="3" x:Name="LineInfo" Padding="15,6" ColumnDefinitions="*,Auto,*" BorderThickness="0,1,0,0">
+    <Grid Grid.Row="3" x:Name="LineInfo" Padding="16,6" ColumnSpacing="8" ColumnDefinitions="*,Auto,*" BorderThickness="0,1,0,0">
      <TextBlock x:Name="ChangeInfo" FontSize="13" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" VerticalAlignment="Center"/>
      <StackPanel Grid.Column="1" Orientation="Horizontal" x:Name="MergeActions" Spacing="5"/>
      <StackPanel Grid.Column="2" Orientation="Horizontal" x:Name="CopyActions" HorizontalAlignment="Right"/>

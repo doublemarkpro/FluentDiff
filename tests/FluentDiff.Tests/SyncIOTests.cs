@@ -33,9 +33,14 @@ public static class SyncIOTests
                 SyncIO.ApplyAsync(row, action, folder ?? backup);
 
             SyncIO.ValidateRoots(left, right);
+            SyncIO.ValidatePathSpelling(@"..\folder/./file.txt");
+            Reject(() => SyncIO.ValidatePathSpelling(@"folder.\file.txt"));
+            Reject(() => SyncIO.ValidatePathSpelling("folder /file.txt"));
             var nested = Directory.CreateDirectory(A("下级")).FullName;
             Reject(() => SyncIO.ValidateRoots(left, left.ToUpperInvariant()));
             Reject(() => SyncIO.ValidateRoots(left, nested));
+            Reject(() => SyncIO.ValidateRoots(left + ".", right));
+            Reject(() => SyncIO.ValidateRoots(left, right + " "));
             Reject(() => SyncIO.ValidateRoots(nested, left));
             Reject(() => SyncIO.ValidateRoots(A("missing"), right));
             Reject(() => SyncIO.ValidateRoots(marker, right));

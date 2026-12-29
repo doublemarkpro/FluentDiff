@@ -281,6 +281,14 @@ try {
     # Search must update the targeted hunk, even when the first one had focus.
     Invoke-FluentDiffMergeAction '查找 (Ctrl+F)'
     $search = Wait-FluentDiffMergeControl -Name '查找' -Editor
+    $search.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('no_such_hunk')
+    [void](Wait-FluentDiffMergeControl -Id 'ChangeInfo' -Pattern '未找到匹配内容')
+    $root = [Windows.Automation.AutomationElement]::FromHandle($window)
+    foreach ($label in '复制到右侧','复制到左侧') {
+        $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$label)
+        $item = $root.FindFirst([Windows.Automation.TreeScope]::Descendants,$condition)
+        if (!$item -or $item.Current.IsEnabled) {throw "Stale hunk command after unsuccessful search: $label"}
+    }
     $search.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('B2')
     [void](Wait-FluentDiffMergeControl -Id 'ChangeInfo' -Pattern '找到.*B2')
     Invoke-FluentDiffMergeAction '复制到右侧'

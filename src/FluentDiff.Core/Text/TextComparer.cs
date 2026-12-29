@@ -111,9 +111,16 @@ public static class TextComparer
     {
         // Dense logs can hit the line cap even when the decoder easily fits.
         // Reject early before allocating hundreds of thousands of strings and keys.
-        if (source.Length > MaxLines && (source.AsSpan().Count('\n') > MaxLines ||
-            source.AsSpan().Count('\r') > MaxLines)) throw LineLimit(side);
-        var lines = new List<Line>();
+        int capacity = 0;
+        if (source.Length > MaxLines)
+        {
+            // CRLF contributes to both counts. The larger count is a lower
+            // bound, even with mixed endings. Reserve the last unterminated line.
+            capacity = Math.Max(source.AsSpan().Count('\n'), source.AsSpan().Count('\r'));
+            if (source[^1] is not ('\n' or '\r')) capacity++;
+            if (capacity > MaxLines) throw LineLimit(side);
+        }
+        var lines = new List<Line>(capacity);
         string summary = "";
         bool hasLongLines = false;
         for (int start = 0; start < source.Length;)
@@ -130,9 +137,9 @@ public static class TextComparer
                 string label = ending switch { "\n" => "LF", "\r" => "CR", _ => "CRLF" };
                 summary = summary.Length == 0 || summary == label ? label : "混合";
             }
-            string text = source.Substring(start, length);
+            int id = keys.Intern(source, start, length, token, out string text);
             if (length > 65536) hasLongLines = true;
-            lines.Add(new(keys.Intern(text, token), start, text, ending));
+            lines.Add(new(id, start, text, ending));
             start = end + ending.Length;
         }
         return new(lines, summary.Length == 0 ? "无" : summary, hasLongLines);

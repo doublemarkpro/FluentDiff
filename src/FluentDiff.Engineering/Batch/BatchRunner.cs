@@ -48,8 +48,22 @@ public static class BatchRunner
                 token.ThrowIfCancellationRequested();
                 progress?.Report(results[i]);
             }
+            token.ThrowIfCancellationRequested();
             return results;
         }, token);
+    }
+
+    internal static PathFilter? CompileFilter(CompareRules? rules)
+    {
+        if (rules == null) return null;
+        var filter = rules.CompileFilter();
+        // Keep FluentGit ImportTemplate's separators. A supplied list made
+        // entirely of delimiters must never broaden a script to all files.
+        static bool EmptyList(string value) => value.Length > 0 &&
+            value.All(c => char.IsWhiteSpace(c) || c is ';' or '；');
+        if (EmptyList(rules.Include) || EmptyList(rules.Exclude))
+            throw new ArgumentException("包含和排除规则须各自提供有效的路径模式，或留空。");
+        return filter.IsActive ? filter : null;
     }
 
     private static BatchMode Detect(string left, string right, bool folders, bool textRules, bool pathRules)
@@ -87,8 +101,8 @@ public static class BatchRunner
             if (((left ^ right) & FileAttributes.Directory) != 0)
                 return Error("文件和目录不能配对。");
             bool folders = (left & FileAttributes.Directory) != 0;
-            var filter = job.Rules?.CompileFilter();
-            bool pathRules = filter?.IsActive == true;
+            var filter = CompileFilter(job.Rules);
+            bool pathRules = filter != null;
             var options = job.Rules?.Apply(new TextOptions()) ?? new TextOptions();
             bool textRules = options != new TextOptions();
             if (mode == BatchMode.Auto)
@@ -105,7 +119,8 @@ public static class BatchRunner
 
             if (mode == BatchMode.Bytes)
             {
-                var comparison = LargeComparison.Compare(job.Left, job.Right, token: token);
+                // Reports only need exact totals. A detail tab builds its own index.
+                var comparison = LargeComparison.Compare(job.Left, job.Right, token: token, maxRanges: 0);
                 return Done(comparison.DifferentBytes, comparison.DifferentBytes == 0
                     ? $"已核验 {comparison.LeftSize:N0} 字节"
                     : $"{comparison.DifferentBytes:N0} 个不同字节，{comparison.RangeCount:N0} 个区间");
@@ -122,7 +137,9 @@ public static class BatchRunner
             string unit;
             if (mode == BatchMode.Folders)
             {
-                var result = await FolderComparer.CompareAsync(job.Left, job.Right, cancellationToken: token).ConfigureAwait(false);
+                var result = await (filter == null
+                    ? FolderComparer.CompareAsync(job.Left, job.Right, cancellationToken: token)
+                    : FolderComparer.CompareFilteredAsync(job.Left, job.Right, filter, token)).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 if (result.Cancelled) return Error("未完成目录扫描。");
                 foreach (var row in result.Rows)
@@ -131,7 +148,8 @@ public static class BatchRunner
                     // Unreadable directories or links can hide matching descendants.
                     if (row.Status is FolderStatus.Error or FolderStatus.Pending or FolderStatus.Skipped)
                         return Error("目录包含读取失败、未核验或跳过的项目。");
-                    if (pathRules && !filter!.Matches(row.RelativePath, row.IsDirectory)) continue;
+                    // File filtering took place before opening the matched pairs.
+                    if (row.IsDirectory && filter != null && !filter.Matches(row.RelativePath, true)) continue;
                     count++;
                     if (row.Status is FolderStatus.Different or FolderStatus.LeftOnly or FolderStatus.RightOnly) changes++;
                 }

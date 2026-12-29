@@ -73,6 +73,15 @@ public static class Automation
             else if (name is not ("--ignore-case" or "--ignore-whitespace" or "--ignore-trailing-whitespace" or "--ignore-line-endings"))
                 throw new ArgumentException("未知选项。运行 --help 查看用法。");
         }
+        // Reject unusable destinations before opening a plan or scanning large
+        // inputs. Revalidate at export and still commit without overwriting.
+        if (report != null)
+        {
+            ReportExtension(report);
+            if (Path.Exists(report)) throw new IOException("输出文件已存在，请使用新的文件名。");
+            if (!Directory.Exists(Path.GetDirectoryName(report)))
+                throw new IOException("请选择现有且可访问的报告目录。");
+        }
         if (batch) return new(BatchFile.Load(first), report, json);
 
         bool text = seen.Any(name => name.StartsWith("--ignore-", StringComparison.Ordinal));
@@ -87,8 +96,7 @@ public static class Automation
             seen.Contains("--ignore-case"), seen.Contains("--ignore-whitespace"),
             values.GetValueOrDefault("--ignore-pattern", ""), values.GetValueOrDefault("--include", ""),
             values.GetValueOrDefault("--exclude", "")) : null;
-        if (rules?.CompileFilter().IsActive == false && filter)
-            throw new ArgumentException("请提供至少一个有效的路径模式。");
+        BatchRunner.CompileFilter(rules);
         return new([new(first, right!, mode, byKey, rules)], report, json);
     }
 
@@ -111,10 +119,11 @@ public static class Automation
             var request = Parse(args);
             var results = await BatchRunner.RunAsync(request.Jobs, token: token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
+            byte[]? json = request.Json ? JsonBytes(results) : null;
             if (request.Report != null)
-                await SaveReportAsync(request.Report, results, token).ConfigureAwait(false);
+                await WriteReportAsync(request.Report, results, json, token).ConfigureAwait(false);
 
-            if (request.Json) output.WriteLine(Encoding.UTF8.GetString(JsonBytes(results)));
+            if (json != null) output.WriteLine(Encoding.UTF8.GetString(json));
             else
             {
                 foreach (var entry in Rows(results))
@@ -158,29 +167,32 @@ public static class Automation
         results = Rows(results)
     }, OutputJson);
 
-    public static Task SaveReportAsync(string path, IReadOnlyList<BatchResult> results,
-        CancellationToken token = default)
+    static string ReportExtension(string path)
     {
-        var snapshot = results.ToArray();
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        return extension is ".html" or ".htm" or ".csv" or ".json" ? extension :
+            throw new ArgumentException("报告扩展名应为 .html、.csv 或 .json。");
+    }
+
+    public static Task SaveReportAsync(string path, IReadOnlyList<BatchResult> results,
+        CancellationToken token = default) => WriteReportAsync(path, results.ToArray(), null, token);
+
+    static Task WriteReportAsync(string path, BatchResult[] snapshot, byte[]? json, CancellationToken token)
+    {
         return Task.Run(async () =>
         {
             if (snapshot.Length is < 1 or > BatchRunner.MaxJobs)
                 throw new InvalidDataException("请先完成批量比较。");
             var file = BatchFile.Resolve(path, Environment.CurrentDirectory);
+            var extension = ReportExtension(file);
             BatchFile.ValidateOutput(file, snapshot.Select(r => r.Job));
             token.ThrowIfCancellationRequested();
-            var extension = Path.GetExtension(file).ToLowerInvariant();
             if (extension == ".json")
             {
-                BatchFile.WriteNew(file, JsonBytes(snapshot), token);
+                BatchFile.WriteNew(file, json ?? JsonBytes(snapshot), token);
                 return;
             }
-            var format = extension switch
-            {
-                ".html" or ".htm" => ReportFormat.Html,
-                ".csv" => ReportFormat.Csv,
-                _ => throw new ArgumentException("报告扩展名应为 .html、.csv 或 .json。")
-            };
+            var format = extension == ".csv" ? ReportFormat.Csv : ReportFormat.Html;
             await ReportExporter.ExportAsync(BatchRunner.Report(snapshot), file, format, token,
                 overwrite: false).ConfigureAwait(false);
         }, token);

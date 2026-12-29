@@ -118,8 +118,7 @@ public sealed partial class CompareView
     {
         if(!IsFolder||_work!=null||_folders is not {Cancelled:false}||IsSaving)return;
         if(LeftPath.Text!=_rootL||RightPath.Text!=_rootR){AlertUser("路径已更改，请先按 Enter 重新比较。");return;}
-        _debounce.Stop();
-        if(_filterText!=Search.Text){_filterText=Search.Text;RenderFolder();}
+        FlushFolderSearch();
         var scope=_visible.Where(x=>selected==null||x.Id==selected.Id||
             selected.IsDirectory&&x.RelativePath.StartsWith(selected.RelativePath+"/",StringComparison.Ordinal)).Select(x=>x.Id).ToHashSet();
         if(scope.Count==0)

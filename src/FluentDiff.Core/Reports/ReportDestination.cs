@@ -18,6 +18,7 @@ public static class ReportDestination
         try
         {
             if (string.IsNullOrWhiteSpace(path)) throw new InvalidDataException(Invalid);
+            SyncIO.ValidatePathSpelling(path);
             string output = Path.GetFullPath(path);
             string name = Path.GetFileName(output);
             if (name.Length == 0 || name.EndsWith('.') || name.EndsWith(' ') ||

@@ -10,6 +10,7 @@ public sealed partial class MainWindow
     internal void OpenJob(BatchJob job,BatchMode mode)
     {
         var view=NewTab();
+        if(mode==BatchMode.Auto&&job.ByKey)mode=BatchMode.Table;
         if(mode==BatchMode.Auto){if(job.Rules!=null)view.SetRules(job.Rules);view.LoadPaths(job.Left,job.Right);return;}
         view.RestoreTab(new(mode==BatchMode.Bytes?"Large":mode.ToString(),job.Left,job.Right,
             job.Rules??CompareRules.Presets[0],ByKey:job.ByKey));
@@ -33,7 +34,7 @@ public sealed partial class CompareView
         BatchAdd.Click+=(_,_)=>AddJob();
         BatchExample.Click+=(_,_)=>ExampleJobs();
         BatchRows.SelectionChanged+=(_,_)=>UpdateBatchButtons();
-        BatchRows.DoubleTapped+=(_,_)=>OpenJob();
+        BatchRows.DoubleTapped+=(_,e)=>{if(Ancestor<ListViewItem>(e.OriginalSource as DependencyObject)!=null)OpenJob();};
     }
     internal void OpenBatch(bool demo=false,string? path=null)
     {
@@ -44,14 +45,16 @@ public sealed partial class CompareView
         else if(path!=null)ImportJobs(path);
         else FocusView();
     }
-    bool HandleBatchKey(VirtualKey key,bool ctrl,TextBox? focus)
+    bool HandleBatchKey(VirtualKey key,bool ctrl,bool shift,TextBox? focus)
     {
         if(key==VirtualKey.Escape&&Working){_work?.Cancel();return true;}
         if(Working)return false;
         if(key==VirtualKey.F5||ctrl&&key==VirtualKey.Enter)RunBatch();
+        else if(ctrl&&shift&&key==VirtualKey.S)Swap();
         else if(ctrl&&key==VirtualKey.S)SaveBatch(false);
         else if(ctrl&&key==VirtualKey.E)SaveBatch(true);
         else if(key==VirtualKey.Enter&&(focus==LeftPath||focus==RightPath))AddJob();
+        else if(key==VirtualKey.Enter&&Ancestor<ListView>(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) as DependencyObject)==BatchRows)OpenJob();
         else if(key==VirtualKey.Delete&&focus==null)RemoveJob();
         else return false;
         return true;
@@ -77,7 +80,8 @@ public sealed partial class CompareView
             if(_jobs.Count>=BatchRunner.MaxJobs)throw new ArgumentException("每批最多 1,000 对。请另建一批。");
             static string Full(string raw)
             {
-                var value=raw.Trim().Trim('"');
+                var value=raw.TrimStart().Trim('"');
+                SyncIO.ValidatePathSpelling(value);
                 if(string.IsNullOrWhiteSpace(value))throw new ArgumentException("请先选择左右两侧文件或目录。");
                 return Path.GetFullPath(value);
             }
@@ -108,7 +112,7 @@ public sealed partial class CompareView
     {
         Alert.Visibility=Visibility.Collapsed;
         _finished=0;_results=new BatchResult[_jobs.Count];
-        RenderBatch(selected);
+        RenderBatch(selected);_window.RenderTabs();
     }
     void ImportJobs(string? path=null)
     {
@@ -151,7 +155,7 @@ public sealed partial class CompareView
             {
                 var jobs=_jobs.ToArray();
                 await Task.Run(()=>BatchFile.Save(path,jobs),token);
-                _planDirty=false;
+                _planDirty=false;_window.RenderTabs();
             }
             Status.Text=(report?"已导出报告　":"已保存任务清单　")+path;
             ToolTipService.SetToolTip(Status,Status.Text);

@@ -202,6 +202,11 @@ public static partial class SyncIO
         }
     }
 
+    // Text editing uses the same atomic open of the directory entry itself.
+    // A path attribute check followed by File.Open could follow a newly created link.
+    internal static FileStream OpenSnapshot(string path, bool allowRename = false) =>
+        Open(path, allowRename ? Access.Replace : Access.Read) ?? throw new FileNotFoundException("文件已不存在，请重新加载。", path);
+
     private static FileStream? Open(string path, Access access)
     {
         const uint read = 0x80000000, delete = 0x10000, sequential = 0x08000000, asyncIO = 0x40000000;
@@ -217,7 +222,7 @@ public static partial class SyncIO
         try
         {
             if (File.GetAttributes(handle).HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException("不能同步链接或重解析点。");
+                throw new IOException("不支持链接或重解析点。");
             return new FileStream(handle, FileAccess.Read, 65536, isAsync: true);
         }
         catch { handle.Dispose(); throw; }

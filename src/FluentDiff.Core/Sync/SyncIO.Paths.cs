@@ -37,6 +37,7 @@ public static partial class SyncIO
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("安全同步需要 Windows 文件标识。");
         if (string.IsNullOrWhiteSpace(root) || !Path.IsPathFullyQualified(root))
             throw new IOException("请选择完整的本地目录或共享目录路径。");
+        ValidatePathSpelling(root);
         string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         if (full.StartsWith(@"\\?\", StringComparison.Ordinal) || full.StartsWith(@"\\.\", StringComparison.Ordinal))
             throw new IOException("同步不支持设备路径。");
@@ -54,19 +55,34 @@ public static partial class SyncIO
     }
 
     private static readonly char[] InvalidNames = Path.GetInvalidFileNameChars();
-    private static void CheckName(string part)
+
+    /// <summary>Reject ambiguous Windows names before resolving a user-supplied path.</summary>
+    public static void ValidatePathSpelling(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        // GetFullPath strips a trailing dot or space, even on an intermediate
+        // directory. Refuse these aliases before resolving the requested path.
+        foreach (var part in path.AsSpan().SplitAny("/\\"))
+        {
+            var name = path.AsSpan(part);
+            if (!name.IsEmpty && name[^1] is ('.' or ' ') && !name.SequenceEqual(".") && !name.SequenceEqual(".."))
+                throw new IOException("路径中的名称不能以空格或句点结尾。");
+        }
+    }
+
+    internal static void CheckName(string part)
     {
         if (part.Length == 0 || part.EndsWith('.') || part.EndsWith(' ') || part.IndexOfAny(InvalidNames) >= 0)
             throw new IOException("路径含非法字符、空段或有歧义的名称。");
         var stem = part.Split('.', 2)[0].TrimEnd(' ').ToUpperInvariant();
         if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
             (stem.Length == 4 && stem[..3] is "COM" or "LPT" && "123456789¹²³".Contains(stem[3])))
-            throw new IOException("不能同步设备名称。");
+            throw new IOException("不能使用保留的设备名称。");
     }
 
     // Open every ancestor without following reparses or sharing DELETE. Keep
     // these handles through the commit so a parent cannot be renamed away.
-    private sealed class DirectoryLocks : IDisposable
+    internal sealed class DirectoryLocks : IDisposable
     {
         private readonly Dictionary<string, SafeFileHandle> _handles = new(StringComparer.Ordinal);
 

@@ -75,6 +75,18 @@ public static class BatchTests
                 data[2] is { Mode: BatchMode.Archive, Differences: 2 } &&
                 data[3] is { Mode: BatchMode.Archive, Outcome: BatchOutcome.Equal }, "folder and archive filters");
             Check(data[4].Outcome == BatchOutcome.Error && data[5].Outcome == BatchOutcome.Error, "empty filter scope");
+            first.CreateSubdirectory("src");
+            second.CreateSubdirectory("src");
+            Input(Path.Join("tree-A", "src", "driver.c"), "before");
+            Input(Path.Join("tree-B", "src", "driver.c"), "after");
+            var obj = Input(Path.Join("tree-A", "main.o"), "x");
+            using (File.Open(obj, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                var scoped = await BatchRunner.RunAsync([filtered, trees, trees with { Rules = noHits }]);
+                Check(scoped[0] is { Outcome: BatchOutcome.Different, Differences: 1 } &&
+                    scoped[1].Outcome == BatchOutcome.Error && scoped[2].Outcome == BatchOutcome.Error,
+                    "skip locked excluded files, keep nonmatching ancestors and fail an empty scope");
+            }
             using (File.Open(source, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
                 var locked = await BatchRunner.RunAsync([filtered, new(source, source), new(a, a)]);
@@ -102,6 +114,13 @@ public static class BatchTests
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
             Check(completed == 1, "cancel before dispatching the next job");
+            using var last = new CancellationTokenSource();
+            try
+            {
+                await BatchRunner.RunAsync([bytes], new Observer(_ => last.Cancel()), last.Token);
+                throw new Exception("Final progress cancellation ignored");
+            }
+            catch (OperationCanceledException) when (last.IsCancellationRequested) { }
 
             string secret = Input("private.pem", "do-not-export");
             var report = BatchRunner.Report([.. results, .. await BatchRunner.RunAsync([new(secret, secret)])]);

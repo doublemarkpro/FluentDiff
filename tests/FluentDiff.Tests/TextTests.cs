@@ -54,6 +54,9 @@ public static class TextTests
         Check(normalized.TextEqual && normalized.Rows[0].Left == " foo \t" && normalized.Rows[1].RightEnding == "",
             "normalized keys preserve original content");
         Check(!TextComparer.Compare(" foo", "foo", new(true, true)).TextEqual, "keep indentation");
+        var original = TextComparer.Compare("Name\nname\n", "NAME\nname\n", new(IgnoreCase: true));
+        Check(original.TextEqual && original.Rows[0] is { Left: "Name", Right: "NAME" } &&
+            original.Rows[1].Left == "name", "normalized matches must preserve each side's spelling");
         Check(!TextComparer.Compare("foo", "foo\n").TextEqual && TextComparer.Compare("foo", "foo\n", endings).TextEqual,
             "final newline");
         Check(TextComparer.Compare("1\r\n2\r\n", "0\n1\n2\n").Rows[0].Kind == TextChange.Added,
@@ -102,6 +105,12 @@ public static class TextTests
         var spans = DiffTokens.Compare(large.Rows[0].Left, large.Rows[0].Right);
         Check(large.HasLongLines && spans.Removed is [{ Start: 100_000, Length: 2 }] &&
             spans.Added is [{ Start: 100_000, Length: 2 }], "large line fallback keeps surrogate pair");
+        string identifier = new string('a', 12_000) + "!", punctuation = new string('.', 4096);
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        var unequal = DiffTokens.Compare(identifier, punctuation);
+        Check(GC.GetAllocatedBytesForCurrentThread() - allocated < 2_000_000, "bounded inline token allocations");
+        Check(unequal.Removed is [{Start: 0, Length: 12_001}] && unequal.Added is [{Start: 0, Length: 4096}],
+            "unbalanced token lengths preserve the changed intervals");
     }
 
     private static void LargeInputs()
@@ -110,6 +119,7 @@ public static class TextTests
         var large = TextComparer.Compare(repeated + repeated, repeated + "inserted\n" + repeated);
         Check(large.Rows.Count == 100_001 && large.Hunks.SequenceEqual([50_000]) &&
             large.Rows[^1] is { LeftNumber: 100_000, RightNumber: 100_001 }, "hundred thousand lines");
+        Check(ReferenceEquals(large.Rows[0].Left, large.Rows[^1].Right), "reuse exact line strings across files");
         var middle = string.Concat(Enumerable.Range(0, 2_000).Select(i => $"unchanged {i}\n"));
         var result = TextComparer.Compare("old\n" + middle + "x\n",
             string.Concat(Enumerable.Repeat("new\n", 2000)) + middle + "y\n");

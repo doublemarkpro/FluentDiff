@@ -37,8 +37,24 @@ internal sealed class TextKeys(TextOptions options)
         }
     }
 
-    public int Intern(string line, CancellationToken token)
+    public int Intern(string source, int start, int length, CancellationToken token, out string line)
     {
+        // Reuse the stored spelling for identical source lines, including across
+        // files. A normalized match alone must never replace the original text.
+        if (_ignore == null && !options.IgnoreTrailingWhitespace && !options.IgnoreWhitespace && !options.IgnoreCase)
+        {
+            if (_ids.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(source.AsSpan(start, length),
+                    out string? existing, out int known))
+            {
+                line = existing;
+                return known;
+            }
+            line = source.Substring(start, length);
+            int next = _ids.Count + 1;
+            _ids.Add(line, next);
+            return next;
+        }
+        line = source.Substring(start, length);
         string key = _ignore == null ? line : RemoveMatches(line, token);
         if (options.IgnoreTrailingWhitespace) key = key.TrimEnd();
         if (options.IgnoreWhitespace) key = RemoveHorizontal(key, token);

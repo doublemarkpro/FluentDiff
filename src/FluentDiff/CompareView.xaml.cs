@@ -47,7 +47,7 @@ public sealed partial class CompareView : UserControl
     }
     readonly DispatcherTimer _debounce = new() { Interval=TimeSpan.FromMilliseconds(150) };
     public bool IsFolder => _page==Page.Folders;
-    public string Caption => (Dirty||EditingText||ThreeDirty?"●  ":"")+(_page switch {
+    public string Caption => (Dirty||EditingText||ThreeDirty||InBatch&&_planDirty?"●  ":"")+(_page switch {
         Page.Batch=>"批量比较",
         Page.Three=>(_gitFile==null?"三方":"Git")+" · "+_threeName,
         Page.Home=>"新比较", Page.Input=>"粘贴文本", Page.Folders=>NameOf(_rootL), Page.Sync=>"同步 · "+NameOf(_rootL),
@@ -74,44 +74,89 @@ public sealed partial class CompareView : UserControl
         Cancel.Click+=(_,_)=>_work?.Cancel();
         Dismiss.Click+=(_,_)=>Alert.Visibility=Visibility.Collapsed;
         RefreshButton.Click+=(_,_)=>RefreshCurrent();
-        Quick.Children.Add(Ui.Button("选择文件","\uE8A5",()=>Pick(true,false,true)));
-        Quick.Children.Add(Ui.Button("选择文件夹","\uE8B7",()=>Pick(true,true,true)));
-        Quick.Children.Add(Ui.Button("粘贴文本","\uE77F",Edit));
-        Quick.Children.Add(Ui.Button("同步示例","\uE895",OpenSyncSample,"在临时副本中预览同步与冲突处理"));
-        var batch=Ui.Button("批量比较","\uE8FD",()=>OpenBatch(),"管理多组比较任务 (Ctrl+B)");
-        batch.Background=A.Selection;Quick.Children.Add(batch);
+        Quick.Children.Add(LaunchTile("选择文件","\uE8A5",()=>Pick(true,false,true),"选择两份文件进行比较"));
+        Quick.Children.Add(LaunchTile("选择文件夹","\uE8B7",()=>Pick(true,true,true),"核对目录内容并预览同步操作"));
+        Quick.Children.Add(LaunchTile("粘贴文本","\uE77F",Edit,"并排粘贴两段文本，按 Ctrl+Enter 比较"));
+        Quick.Children.Add(LaunchTile("三方比较","\uE8AB",()=>ChooseThree("","",""),"选择基准、本地和传入文件"));
+        Quick.Children.Add(LaunchTile("批量比较","\uE8FD",()=>OpenBatch(),"管理多组比较任务 (Ctrl+B)"));
         SetupBatch();
         RuleButton.Click+=async (_,_)=>await EditRulesAsync();
         HideBuild.Click+=(_,_)=>RenderFolder();
         _debounce.Tick+=(_,_)=>{
             _debounce.Stop();
-            if (IsFolder) { _filterText=Search.Text; RenderFolder(); }
+            if (IsFolder) FlushFolderSearch();
             else if(InEngineering){if(_document!=null)FilterDocument();else if(_maps!=null)FilterMap();}
             else if (_page==Page.File) FindNext(true);
         };
         Search.TextChanged+=(_,_)=>{if(!_changing){_debounce.Stop();_debounce.Start();}};
         SetupFolders();SetupText();SetupMerge();SetupEngineering();SetupImages();SetupTools();SetupSync();SetupThree();
-        Advanced.Children.Add(Ui.Button("资源管理器右键菜单","\uE8B7",async ()=>await _window.ShowExplorerAsync()));
-        Advanced.Children.Add(Ui.Button("数据示例","\uE80A",()=>_window.OpenDocuments(this),"比较 Excel、CSV、ZIP、JSON 和 XML 示例"));
-        foreach(var button in Quick.Children.Concat(Advanced.Children).OfType<Button>())
+        void Sample(string title,Action action,string tip)
         {
-            button.Width=114;button.Height=38;
-            if(button.Content is StackPanel panel&&panel.Children.Last() is TextBlock label&&label.Text=="资源管理器右键菜单")
-            {
-                ToolTipService.SetToolTip(button,label.Text);
-                label.Text="右键菜单";
-            }
+            var button=Ui.Button(title,"",action,tip);
+            button.Width=82;
+            Advanced.Children.Add(button);
         }
+        Sample("打开示例",OpenSample,"查看两版工程的目录和源代码差异");
+        Sample("工程示例",_window.OpenEngineering,"比较 BIN、HEX 和 MAP");
+        Sample("图片示例",OpenImages,"查看叠加和像素差异");
+        Sample("数据示例",()=>_window.OpenDocuments(this),"比较 Excel、CSV、ZIP、JSON 和 XML");
+        Sample("合并示例",OpenMergeSample,"在临时副本中编辑并双向合并");
+        Sample("三方示例",OpenThreeDemo,"尝试解决三方合并冲突");
+        Sample("同步示例",OpenSyncSample,"在临时副本中预览同步与冲突处理");
         RefreshTheme();
         Display(Page.Home);
         LoadRecent();
         SizeChanged+=(_,_)=>{ if(ActualWidth>0) ResizeColumns(); };
     }
 
-    static void PathBox(TextBox box,Grid frame,TextBlock tail)
+    // When two leaf names match, preserve the distinguishing parent even if
+    // both files live under the same deeply nested source directory.
+    static string CompactPath(string path,string other,int limit)
+    {
+        if(path.Length<=limit)return path;
+        var a=path.AsSpan();var b=other.AsSpan();
+        int last=path.Length,depth=0;
+        while(!a.IsEmpty&&!b.IsEmpty)
+        {
+            int i=a.LastIndexOfAny('\\','/'),j=b.LastIndexOfAny('\\','/');
+            if(!a[(i+1)..].SequenceEqual(b[(j+1)..]))break;
+            if(i<0||j<0)break;
+            if(depth==0)last=i;
+            depth++;a=a[..i];b=b[..j];
+        }
+        if(depth>0&&!a.SequenceEqual(b))
+        {
+            var folder=a[(a.LastIndexOfAny('\\','/')+1)..];
+            var peer=b[(b.LastIndexOfAny('\\','/')+1)..];
+            int first=a.Length-folder.Length;
+            if(path.Length-first+2<=limit)return @"…\"+path[first..];
+            string suffix=(depth>1?@"\…":"")+path[last..];
+            int available=limit-suffix.Length-1;
+            if(available>=3)
+            {
+                if(folder.Length<=available&&a.Length+suffix.Length<=limit)return a.ToString()+suffix;
+                if(folder.Length<=available&&depth>1&&path.Length-last+folder.Length+5<=limit)
+                    return @"…\"+folder.ToString()+suffix;
+                int diff=folder.CommonPrefixLength(peer);
+                int start=Math.Clamp(diff-available/2,0,Math.Max(0,folder.Length-available));
+                int length=Math.Min(available,folder.Length-start);
+                if(start>0&&char.IsLowSurrogate(folder[start])){start--;length++;}
+                if(length>0&&char.IsHighSurrogate(folder[start+length-1]))length--;
+                return "…"+folder.Slice(start,length).ToString()+suffix;
+            }
+        }
+        int keep=3,startAt=path.Length-limit+keep+1;
+        int sep=path.IndexOf('\\',startAt);
+        if(sep>=startAt&&sep-startAt<=6)startAt=sep;
+        if(char.IsHighSurrogate(path[keep-1]))keep--;
+        if(char.IsLowSurrogate(path[startAt]))startAt++;
+        return path[..keep]+"…"+path[startAt..];
+    }
+    void PathBox(TextBox box,Grid frame,TextBlock tail)
     {
         frame.Background=A.Input;
         tail.Foreground=A.Text;
+        var other=box==LeftPath?RightPath:LeftPath;
         void Redraw()
         {
             bool focused=box.FocusState!=FocusState.Unfocused;
@@ -119,22 +164,12 @@ public sealed partial class CompareView : UserControl
             frame.BorderBrush=focused?A.Accent:A.Border;
             box.Opacity=preview?0:1;
             tail.Visibility=Visible(preview);
-            string path=box.Text;
-            int max=Math.Max(16,(int)((box.ActualWidth-12)/8));
-            if(path.Length>max)
-            {
-                // Keep the version-bearing parent folders in paired builds.
-                int keep=Math.Min(3,max/4);
-                int start=path.Length-max+keep+1;
-                int sep=path.IndexOf('\\',start);
-                if(sep>=start&&sep-start<=6)start=sep;
-                path=path[..keep]+"…"+path[start..];
-            }
-            tail.Text=path;
+            if(preview)tail.Text=CompactPath(box.Text,other.Text,Math.Max(16,(int)((box.ActualWidth-9)/7.6)));
             ToolTipService.SetToolTip(frame,box.Text);
         }
         box.GotFocus+=(_,_)=>Redraw();box.LostFocus+=(_,_)=>Redraw();
         box.SizeChanged+=(_,_)=>Redraw();box.TextChanged+=(_,_)=>Redraw();Redraw();
+        other.TextChanged+=(_,_)=>Redraw();
     }
     public void RefreshTheme()
     {
@@ -174,7 +209,7 @@ public sealed partial class CompareView : UserControl
         BatchPanel.Visibility=BatchModePicker.Visibility=BatchAdd.Visibility=Visible(InBatch);
         ThreePanel.Visibility=Visible(InThree);
         Paths.Visibility=RefreshButton.Visibility=Visible(!InThree);
-        CommandBar.Margin=InThree?new(12,10,14,10):new(14,5,14,5);
+        CommandBar.Margin=InThree?new(12,10,14,10):new(12,6,12,6);
         PreviewSync.Visibility=Visible(folder);
         EngineeringPanel.Visibility=Visible(InEngineering);
         PicturePanel.Visibility=Visible(InImages);
@@ -201,11 +236,8 @@ public sealed partial class CompareView : UserControl
         if(page==Page.Home)
         {
             Actions.Children.Add(Ui.Button("开始比较","\uE768",RunPaths,"开始比较 (Enter)"));
-            Actions.Children.Add(Ui.Button("粘贴文本","\uE77F",Edit));
-            Nav.Children.Add(Ui.Button("打开示例","\uE8F1",OpenSample));
-            Nav.Children.Add(Ui.Button("工程示例","\uE9D9",_window.OpenEngineering));
-            Nav.Children.Add(Ui.Button("图片示例","\uEB9F",OpenImages));
-            Nav.Children.Add(Ui.Button("合并示例","\uE8AB",OpenMergeSample));
+            Nav.Children.Add(Ui.Button("Git 冲突","\uE8AD",ChooseRepo,"从 Git 索引读取冲突版本"));
+            Nav.Children.Add(Ui.Button("资源管理器右键菜单","\uE8B7",async ()=>await _window.ShowExplorerAsync()));
             Status.Text="选择两个文件、两个目录，或直接粘贴两段文本";
         }
         else if(InBatch)RenderBatch();
@@ -407,7 +439,8 @@ public sealed partial class CompareView : UserControl
         ResetEngineering();
         _folders=null;_comparison=null;_filterText="";_folderFilter=0;_folds.Clear();_restoreTop=null;
         _sortColumn=-1;_descending=false;_folderStart=0;_restoreTop=null;
-        Entries.ItemsSource=null;Lines.ItemsSource=null;_visible=[];
+        Entries.ItemsSource=null;Lines.ItemsSource=null;_visible=[];_shown=[];_blockEnds=[];
+        Ruler.Children.Clear();_activeTick=null;
         _textOptions=_rules.Apply(new());_only=false;_fromFolder=false;
     }
     void RunPaths()=>RunPaths(null);
@@ -417,9 +450,7 @@ public sealed partial class CompareView : UserControl
         if(BlockReplacement())return;
         Run(async token=>{
             var input=(LeftPath.Text,RightPath.Text);
-            var a=LeftPath.Text.Trim().Trim('"');var b=RightPath.Text.Trim().Trim('"');
-            if(a.Length==0||b.Length==0)throw new ArgumentException("请先填入左右两个路径。");
-            a=Path.GetFullPath(a);b=Path.GetFullPath(b);
+            var a=CleanPath(LeftPath.Text);var b=CleanPath(RightPath.Text);
             Status.Text="正在检查路径…";
             bool directory=await Task.Run(()=>{
                 var d1=File.GetAttributes(a).HasFlag(FileAttributes.Directory);
@@ -452,6 +483,7 @@ public sealed partial class CompareView : UserControl
         if(_changingText||EditingText||!await CanLeaveAsync())return;
         if(Dirty)ClearMerge();
         if(_page==Page.File && (_paste || (LeftPath.Text==(_left??"此侧不存在")&&RightPath.Text==(_right??"此侧不存在"))))ShowComparison();
+        else if(IsFolder&&LeftPath.Text==_rootL&&RightPath.Text==_rootR)RunPaths(FolderState());
         else if(_page==Page.Input)CompareInput();
         else RunPaths();
     }
@@ -479,7 +511,7 @@ public sealed partial class CompareView : UserControl
     public bool HandleKey(VirtualKey key,bool ctrl,bool shift,bool alt)
     {
         var focus=FocusManager.GetFocusedElement(XamlRoot) as TextBox;
-        if(InBatch)return HandleBatchKey(key,ctrl,focus);
+        if(InBatch)return HandleBatchKey(key,ctrl,shift,focus);
         if(InSync)return HandleSyncKey(key,ctrl,alt);
         if(IsSaving)return true;
         if(InThree)return HandleThreeKey(key,ctrl,alt);
@@ -508,7 +540,7 @@ public sealed partial class CompareView : UserControl
         else if(key==VirtualKey.Escape)
         {
             if(InEngineering&&Search.Text.Length>0){Search.Text="";FocusView();}
-            else if(_page==Page.File&&!InEngineering&&Search.Visibility==Visibility.Visible){Search.Text="";Search.Visibility=Visibility.Collapsed;FocusView();}
+            else if(_page==Page.File&&!InEngineering&&Search.Visibility==Visibility.Visible){Search.Text="";Search.Visibility=Visibility.Collapsed;FileActions();FocusView();}
             else if(IsFolder&&Search.Text.Length>0){Search.Text="";FocusView();}
             else if(_work!=null)_work.Cancel();
             else if(_page==Page.File)Back();
@@ -519,7 +551,8 @@ public sealed partial class CompareView : UserControl
         else if(key==VirtualKey.Enter&&InEngineering&&(focus==_offsetL||focus==_offsetR))ApplyOffsets();
         else if(key==VirtualKey.Enter&&InEngineering&&focus==Search)SearchEngineering();
         else if(key==VirtualKey.Enter&&_document!=null)return OpenFocusedItem();
-        else if(key==VirtualKey.Enter&&focus==Search&&!IsFolder)FindNext(false);
+        else if(key==VirtualKey.Enter&&focus==Search&&!IsFolder){bool pending=_debounce.IsEnabled;_debounce.Stop();FindNext(pending);}
+        else if(key==VirtualKey.Enter&&IsFolder&&focus==Search){FlushFolderSearch();FocusView();}
         else if(key==VirtualKey.Enter&&IsFolder)OpenEntry();
         else if(ctrl&&key==VirtualKey.D&&_page==Page.File)ToggleOnly();
         else if(_page is Page.File or Page.Folders)
@@ -536,7 +569,9 @@ public sealed partial class CompareView : UserControl
     }
     void FocusSearch()
     {
-        Search.Visibility=Visibility.Visible;Search.Focus(FocusState.Programmatic);Search.SelectAll();
+        Search.Visibility=Visibility.Visible;
+        if(_page==Page.File&&!InEngineering)FileActions();
+        Search.Focus(FocusState.Programmatic);Search.SelectAll();
     }
     // Recent locations are opt-in. Never persist pasted text.
     static readonly string HistoryFile=Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FluentDiff","recent.json");

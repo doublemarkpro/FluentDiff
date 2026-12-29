@@ -14,16 +14,40 @@ internal static class Ui
         Text=s,FontSize=size,VerticalAlignment=VerticalAlignment.Center,Foreground=color??A.Text,TextTrimming=TextTrimming.CharacterEllipsis };
     public static Button Button(string label,string glyph,Action action,string? tip=null)
     {
-        var panel=new StackPanel { Orientation=Orientation.Horizontal,Spacing=7,VerticalAlignment=VerticalAlignment.Center };
-        if(glyph!="")panel.Children.Add(Icon(glyph,14));
-        if(label!="")panel.Children.Add(Label(label));
+        // FluentGit Chrome.ActionContent: a 20 DIP content box with tight
+        // text bounds keeps CJK and Latin captions centered on the icon.
+        var panel=new StackPanel { Orientation=Orientation.Horizontal,Spacing=6,MinHeight=20,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center };
+        if(glyph!="")panel.Children.Add(Icon(glyph,15));
+        if(label!="")
+        {
+            var caption=Label(label);
+            caption.TextLineBounds=TextLineBounds.Tight;
+            panel.Children.Add(caption);
+        }
         var b=new Button { Style=(Style)Application.Current.Resources["SubtleButtonStyle"],Padding=new(8,0,8,0),
             VerticalAlignment=VerticalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,HorizontalContentAlignment=HorizontalAlignment.Center,
-            Height=30,MinHeight=0,MinWidth=0,Content=panel };
+            CornerRadius=new(5),Height=32,MinHeight=0,MinWidth=0,Content=panel };
+        if(label.Length==0){b.Width=32;b.Padding=new(0);}
         AutomationProperties.SetName(b,label.Length>0?label:tip??"");
         if(tip!=null) ToolTipService.SetToolTip(b,tip);
         b.Click+=(_,_)=>action();
         return b;
+    }
+    public static Button LaunchTile(string name,string glyph,Action action,string hint)
+    {
+        var panel=new StackPanel{Spacing=11,VerticalAlignment=VerticalAlignment.Center};
+        var icon=Icon(glyph,22);icon.Foreground=A.Accent;
+        var text=Label(name,14);text.TextLineBounds=TextLineBounds.Tight;
+        text.HorizontalAlignment=HorizontalAlignment.Center;
+        panel.Children.Add(icon);panel.Children.Add(text);
+        var button=new Button{Content=panel,Width=114,Height=86,Padding=new(0),CornerRadius=new(9),
+            BorderBrush=A.Border,Background=A.Header,HorizontalContentAlignment=HorizontalAlignment.Center,
+            VerticalContentAlignment=VerticalAlignment.Center};
+        button.Click+=(_,_)=>action();
+        AutomationProperties.SetName(button,name);
+        ToolTipService.SetToolTip(button,hint);
+        return button;
     }
     public static T At<T>(this Grid grid,T item,int column) where T:FrameworkElement
     {

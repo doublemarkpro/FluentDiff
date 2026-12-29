@@ -50,7 +50,11 @@ public static class GitConflictTests
             await GitConflicts.VerifyAsync(main);
             Check(await repo.Git("ls-files", "-u", "-z", "--", Main) == main.Entries, "save staged implicitly");
             await Reject<IOException>(() => GitConflicts.StageAsync(At(Added), saved));
+            using (File.Open(main.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+                await Reject<IOException>(() => GitConflicts.StageAsync(main, saved));
+            await GitConflicts.VerifyAsync(main);
             await GitConflicts.StageAsync(main, saved);
+            using (File.Open(main.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
             Check(await repo.Git("show", ":" + Main) == merged, "wrong stage 0");
             await Reject<IOException>(() => GitConflicts.VerifyAsync(main));
             await GitConflicts.VerifyAsync(At(Added)); // square brackets in Main must not match Added

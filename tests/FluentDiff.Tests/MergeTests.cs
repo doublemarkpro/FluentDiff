@@ -109,6 +109,17 @@ public static class MergeTests
         Check(session.Right == "\r\na\nB\r", "raw edit never normalizes");
         session.EditNormalized(false, "\rX\rB\r");
         Check(session.Right == "\r\nX\r\nB\r", "first existing ending wins ties");
+        var log = string.Concat(Enumerable.Repeat("index\r\nvalue\n", 20000));
+        var editor = new MergeSession(log, "");
+        editor.Edit(false, "undo target");
+        editor.Undo();
+        string displayed = log.ReplaceLineEndings("\r");
+        long initial = GC.GetAllocatedBytesForCurrentThread();
+        editor.EditNormalized(true, displayed);
+        Check(GC.GetAllocatedBytesForCurrentThread() - initial < 65536 && editor.CanRedo &&
+            ReferenceEquals(editor.Left, log), "unchanged editor skips line allocation and keeps redo");
+        editor.EditNormalized(true, displayed[..^1]);
+        Check(editor.Left == log[..^1] && !editor.CanRedo, "removing the last separator is a real edit");
         session.EditNormalized(false, "");
         Check(session.Right.Length == 0, "clear editor");
     }

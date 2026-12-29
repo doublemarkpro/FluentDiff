@@ -37,6 +37,7 @@ public static class BatchFile
         if (string.IsNullOrWhiteSpace(path) || path.Length > 32767 || path.Any(char.IsControl) ||
             Path.IsPathRooted(path) && !Path.IsPathFullyQualified(path))
             throw new ArgumentException("请填写完整路径或相对路径。");
+        SyncIO.ValidatePathSpelling(path);
         string full = Path.GetFullPath(path, root);
         if (full.Length > 32767 || full.StartsWith(@"\\.\") || full.StartsWith(@"\\?\") ||
             full.AsSpan(Path.GetPathRoot(full)!.Length).Contains(':'))
@@ -54,7 +55,7 @@ public static class BatchFile
     {
         if (job == null || !Enum.IsDefined(job.Mode))
             throw new InvalidDataException("比较项为空或模式无效。");
-        job.Rules?.CompileFilter();
+        BatchRunner.CompileFilter(job.Rules);
         return job with { Left = Resolve(job.Left, root), Right = Resolve(job.Right, root) };
     }
 

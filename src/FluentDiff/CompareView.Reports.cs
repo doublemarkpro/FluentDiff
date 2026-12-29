@@ -68,7 +68,7 @@ public sealed partial class CompareView
                     flyout.Hide();
                     if(_work!=null||!HasReport)return;
                     var snapshot=ReportSnapshot(scope.IsChecked==true);
-                    string path=destination.Text.Trim().Trim('"');
+                    string path=destination.Text.TrimStart().Trim('"');
                     Run(token=>SaveReport(snapshot,format,path,token));
                 });
                 if(format==ReportFormat.Html)button.Background=A.Selection;
@@ -107,6 +107,7 @@ public sealed partial class CompareView
         string?[] folders=folder||_fromFolder?[_rootL,_rootR]:[];
         if(folder&&_folders is {} scan)
         {
+            if(option)FlushFolderSearch();
             var rows=option?_visible.ToArray():scan.Rows;
             return new(()=>ComparisonReports.Folder(left,right,rows,scan.Cancelled,option),files,folders);
         }
@@ -165,6 +166,7 @@ public sealed partial class CompareView
             else
             {
                 if(!Path.IsPathFullyQualified(path))throw new ArgumentException("请填写完整的报告路径，或留空通过保存窗口选择位置。");
+                SyncIO.ValidatePathSpelling(path);
                 if(!Path.HasExtension(path))path+=ext;
             }
             Status.Text="正在导出报告…";

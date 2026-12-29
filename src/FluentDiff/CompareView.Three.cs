@@ -77,7 +77,7 @@ public sealed partial class CompareView
         _stageThree=Ui.Button("暂存解决结果","\uE73E",StageThree,"核对工作区文件与 Git 索引后执行 git add");
         Nav.Children.Add(_stageThree);
         _saveThree=new Button{Content="保存结果",Style=(Style)Application.Current.Resources["AccentButtonStyle"],
-            FontSize=13,Padding=new(18,5,18,5),Margin=new(8,0,0,0),Background=A.Accent,Foreground=A.AccentText};
+            FontSize=13,Height=32,VerticalContentAlignment=VerticalAlignment.Center,Padding=new(18,0,18,0),Margin=new(8,0,0,0),Background=A.Accent,Foreground=A.AccentText};
         _saveThree.Click+=(_,_)=>SaveThree();
         Nav.Children.Add(_saveThree);
         RefreshThreeState();
@@ -228,7 +228,7 @@ public sealed partial class CompareView
                 if(choice==type)btn.Background=A.Selection;
                 Decide.Children.Add(btn);
             }
-            var both=new DropDownButton{Content="保留双方",FontSize=13,Padding=new(9,4,9,4)};
+            var both=new DropDownButton{Content="保留双方",FontSize=13,Height=32,VerticalContentAlignment=VerticalAlignment.Center,Padding=new(9,0,9,0)};
             var menu=new MenuFlyout();
             foreach(var (type,title) in new[]{(ThreeChoice.LocalThenRemote,"先本地，后传入"),(ThreeChoice.RemoteThenLocal,"先传入，后本地"),(ThreeChoice.Auto,"还原自动判断")})
             {

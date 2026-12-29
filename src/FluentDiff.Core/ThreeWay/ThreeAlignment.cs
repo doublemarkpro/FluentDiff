@@ -67,7 +67,9 @@ public sealed partial class ThreeWayMerge
 
     private static List<Edit> Changes(Source basis, Source side, CancellationToken token, ref bool coarse)
     {
-        if (ReferenceEquals(basis, side)) return [];
+        // Git often provides LF blobs beside CRLF working-tree inputs. The
+        // existing line map can identify that case without another full diff.
+        if (ReferenceEquals(basis, side) || basis.Same(0, basis.Count, side, 0, side.Count, token)) return [];
         var diff = TextComparer.Compare(basis.Text, side.Text, new(IgnoreLineEndings: true), token);
         coarse |= diff.IsCoarse;
         var edits = new List<Edit>(diff.Hunks.Count);

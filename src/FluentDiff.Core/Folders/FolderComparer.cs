@@ -8,6 +8,12 @@ public static class FolderComparer
         IProgress<FolderBatch>? progress = null, CancellationToken cancellationToken = default) =>
         Task.Run(() => new Scan(progress, cancellationToken).RunAsync(left, right));
 
+    // Only a batch summary can discard filtered files permanently. Desktop
+    // comparisons keep their full snapshot for re-filtering and sync preview.
+    internal static Task<FolderResult> CompareFilteredAsync(string left, string right,
+        PathFilter filter, CancellationToken token) =>
+        Task.Run(() => new Scan(null, token, filter).RunAsync(left, right), token);
+
     public static Task<FolderRow> CompareFilesAsync(string left, string right, CancellationToken cancellationToken = default) =>
         Task.Run(async () =>
         {
@@ -22,7 +28,7 @@ public static class FolderComparer
             return await FileVerification.VerifyAsync(row with { Kind = kinds.Classify(row.RelativePath) }, cancellationToken);
         }, cancellationToken);
 
-    private sealed class Scan(IProgress<FolderBatch>? progress, CancellationToken token)
+    private sealed class Scan(IProgress<FolderBatch>? progress, CancellationToken token, PathFilter? filter = null)
     {
         private readonly List<FolderRow> _rows = [];
         private readonly ProjectClassifier _project = new();
@@ -95,6 +101,11 @@ public static class FolderComparer
                 token.ThrowIfCancellationRequested();
                 var row = pair.Row(_rows.Count);
                 bool isRoot = pair.Depth < 0;
+                // A nonmatching directory may still contain matching children.
+                // Keep unresolved entries and links so they cannot hide errors.
+                if (filter != null && !isRoot && !row.IsDirectory &&
+                    row.Status is FolderStatus.Pending or FolderStatus.LeftOnly or FolderStatus.RightOnly &&
+                    !filter.Matches(row.RelativePath, false)) continue;
                 if (isRoot && row.Status == FolderStatus.Pending)
                     row = row with { Status = FolderStatus.Error, Detail = "请选择两个目录" };
                 if (row.IsDirectory && row.Status is FolderStatus.Directory or FolderStatus.LeftOnly or FolderStatus.RightOnly)

@@ -66,6 +66,14 @@ internal static class AutomationTests
             await Run(2, "--compare", a, b, "--json", "--json");
             await Run(2, "--compare", a, b, "--report", PathIn("log.txt"));
             Check(!File.Exists(PathIn("log.txt")), "Unsupported report file created.");
+            using (var diagnostic = new StringWriter())
+            {
+                int code = await Automation.RunAsync(["--batch", plan, "--report", PathIn("bad.txt")],
+                    TextWriter.Null, diagnostic);
+                Check(code == 2 && diagnostic.ToString().Contains("扩展名"), "Validate report before opening the plan.");
+            }
+            await Run(2, "--compare", a, b, "--report", PathIn("missing/result.csv"));
+            Check(!Directory.Exists(PathIn("missing")), "Report created a missing directory.");
 
             string before = FileAt("before.csv", "id,value\nb,8\na,9");
             string after = FileAt("after.csv", "id,value\na,9\nb,8");
@@ -116,6 +124,7 @@ internal static class AutomationTests
                 """{"version":1,"jobs":[{"left":"a","right":"b","bykey":true}]}""",
                 """{"version":1,"jobs":[{"left":"a","right":"b","rules":{"ignoreCase":false,"ignoreCase":true}}]}""",
                 """{"version":1,"jobs":[{"left":"a","right":"b","rules":{"exclude":"../secret"}}]}""",
+                """{"version":1,"jobs":[{"left":"a","right":"b","rules":{"include":" ;； ","exclude":"*.o"}}]}""",
                 """{"version":1,"jobs":[{"left":"a","right":"b"}],"run":"tool"}"""
             })
             {
@@ -132,8 +141,19 @@ internal static class AutomationTests
             string folder = Directory.CreateDirectory(PathIn("tree")).FullName;
             FileAt("tree/value.txt", "ok");
             string injected = Path.Combine(folder, "summary.json");
+            await Run(2, "--compare", b, b, "--report", PathIn("tree./summary.json"));
+            Check(!File.Exists(injected), "An ambiguous parent directory was normalized before validation.");
             await Run(0, "--compare", folder, folder, "--mode", "folders", "--include", "*.txt");
             await Run(2, "--compare", folder, folder, "--include", ";;");
+            await Run(2, "--compare", folder, folder, "--include", ";;", "--exclude", "*.bak");
+            await Run(2, "--compare", folder, folder, "--include", "*.txt", "--exclude", " ； ");
+            using (File.Open(FileAt("tree/held.o", "object"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                var filtered = await Run(0, "--compare", folder, folder, "--include", "*.txt", "--json",
+                    "--report", PathIn("scope.json"));
+                Check(filtered == File.ReadAllText(PathIn("scope.json")), "Filtered report differs from stdout.");
+                await Run(2, "--compare", folder, folder, "--include", "*.o");
+            }
             await Run(2, "--compare", folder, folder, "--report", injected);
             Reject(() => BatchFile.Save(injected, [new(folder, folder)]));
             Check(!File.Exists(injected), "Output inserted inside input tree.");

@@ -61,10 +61,12 @@ public sealed partial class LargeComparison
         Ranges = count.Ranges.AsReadOnly();
     }
 
+    // Set maxRanges to zero for summary-only comparisons. Both counts remain exact.
     public static LargeComparison Compare(string left, string right, IProgress<double>? progress = null,
-        CancellationToken token = default)
+        CancellationToken token = default, int maxRanges = MaxRanges)
     {
         token.ThrowIfCancellationRequested();
+        if (maxRanges is < 0 or > MaxRanges) throw new ArgumentOutOfRangeException(nameof(maxRanges));
         left = Path.GetFullPath(left);
         right = Path.GetFullPath(right);
         using var a = Open(left, FileOptions.SequentialScan);
@@ -73,7 +75,7 @@ public sealed partial class LargeComparison
         var after = Stamp.Read(b.SafeFileHandle);
         long common = Math.Min(before.File.Length, after.File.Length);
         long size = Math.Max(before.File.Length, after.File.Length);
-        var count = new Counter();
+        var count = new Counter(maxRanges);
         progress?.Report(0);
         token.ThrowIfCancellationRequested();
         if (common > 0)
@@ -117,7 +119,7 @@ public sealed partial class LargeComparison
         return new(left, right, before, after, count);
     }
 
-    private sealed class Counter
+    private sealed class Counter(int maxRanges)
     {
         internal readonly List<LargeRange> Ranges = [];
         internal long Different, Total;
@@ -164,7 +166,7 @@ public sealed partial class LargeComparison
             Total += BitOperations.PopCount(edges & mask);
             // Once the index is full, both totals remain exact without allocating
             // or iterating individual ranges, even on alternating byte changes.
-            while (edges != 0 && Ranges.Count < MaxRanges)
+            while (edges != 0 && Ranges.Count < maxRanges)
             {
                 int i = BitOperations.TrailingZeroCount(edges);
                 if ((mask & (1u << i)) != 0) _start = offset + i;
@@ -175,7 +177,7 @@ public sealed partial class LargeComparison
 
         private void Close(long end)
         {
-            if (Ranges.Count < MaxRanges) Ranges.Add(new LargeRange(_start, end - _start));
+            if (Ranges.Count < maxRanges) Ranges.Add(new LargeRange(_start, end - _start));
         }
 
         internal void Finish(long common, long size)

@@ -62,6 +62,11 @@ public static class LargeStreamTests
             Check(scan.ReadPage(x.Length - 3, 16) is { Left.Length: 3, Right.Length: 16 }, "uneven final page");
             Check(LargeComparison.Compare(b, a).Ranges.SequenceEqual(scan.Ranges), "swap");
             Check(LargeComparison.Compare(a, a).RangeCount == 0, "identical");
+            var limited = LargeComparison.Compare(a, b, maxRanges: 1);
+            Check(limited.DifferentBytes == scan.DifferentBytes && limited.RangeCount == scan.RangeCount &&
+                  limited.Ranges is [{ Offset: 31, Length: 2 }], "partial index preserves counts");
+            Reject<ArgumentOutOfRangeException>(() => LargeComparison.Compare(a, b, maxRanges: -1));
+            Reject<ArgumentOutOfRangeException>(() => LargeComparison.Compare(a, b, maxRanges: LargeComparison.MaxRanges + 1));
             var progress = new List<double>();
             LargeComparison.Compare(a, b, new Observer(progress.Add));
             Check(progress.Count > 2 && progress[0] == 0 && progress[^1] == 1 &&
@@ -86,6 +91,9 @@ public static class LargeStreamTests
             Check(scan.RangeCount == x.Length / 2 + 1 && scan.DifferentBytes == x.Length / 2 + 23 &&
                   scan.Ranges.Count == LargeComparison.MaxRanges &&
                   scan.Ranges[^1] == new LargeRange(2 * LargeComparison.MaxRanges - 1, 1), "bounded alternating index");
+            var summary = LargeComparison.Compare(a, b, maxRanges: 0);
+            Check(summary.RangeCount == scan.RangeCount && summary.DifferentBytes == scan.DifferentBytes &&
+                  summary.Ranges.Count == 0, "batch summary skips the alternating index");
 
             // Check every possible final short vector against a scalar oracle.
             var random = new Random(872);

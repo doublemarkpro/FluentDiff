@@ -20,8 +20,15 @@ public static class StructureComparer
         };
         using var a = new Snapshot(token);
         using var b = new Snapshot(token);
-        a.Load(left, kind, "左侧 " + group);
-        b.Load(right, kind, "右侧 " + group);
+        // As in TextComparer, obtain both read handles before reading either
+        // document so a writer cannot replace a file between the two snapshots.
+        token.ThrowIfCancellationRequested();
+        using (var first = Open(left, "左侧 " + group))
+        using (var second = Open(right, "右侧 " + group))
+        {
+            a.Load(first, kind, "左侧 " + group);
+            b.Load(second, kind, "右侧 " + group);
+        }
 
         var rows = new List<DocumentRow>();
         foreach (var (path, x) in a.Nodes)
@@ -52,6 +59,13 @@ public static class StructureComparer
                 rows.Add(new(group, path, null, y.Display, DocumentChange.RightOnly, y.Type));
         }
         return new(kind, rows, note);
+    }
+
+    private static FileStream Open(string path, string side)
+    {
+        if ((File.GetAttributes(path) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+            throw new IOException($"{side} 需要普通文件，不能使用链接或目录。");
+        return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.SequentialScan);
     }
 
     // Match repeated XML names by occurrence. Inserting a new kind of sibling
@@ -87,12 +101,9 @@ public static class StructureComparer
         public Dictionary<string, Node> Nodes { get; } = new(StringComparer.Ordinal);
         public void Dispose() => _document?.Dispose();
 
-        public void Load(string path, DocumentKind kind, string side)
+        public void Load(FileStream file, DocumentKind kind, string side)
         {
             token.ThrowIfCancellationRequested();
-            if ((File.GetAttributes(path) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
-                throw new IOException($"{side} 需要普通文件，不能使用链接或目录。");
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.SequentialScan);
             if (file.Length > MaxBytes) throw new InvalidDataException($"{side} 超过 8 MiB 的结构化比较上限。");
             try
             {

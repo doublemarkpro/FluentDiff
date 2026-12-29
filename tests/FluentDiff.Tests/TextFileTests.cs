@@ -122,6 +122,11 @@ public static class TextFileTests
         await RejectAsync<OperationCanceledException>(() => input.SaveAsync("cancelled", new(true)));
         await RejectAsync<OperationCanceledException>(() => TextFileSnapshot.LoadAsync(path, token: new(true)));
         await RejectAsync<IOException>(() => TextFileSnapshot.CreateAsync(path + ":stream", "alternate"));
+        foreach (var name in new[] { "NUL.txt", "COM¹.log", "aux .ini", "trailing.", "trailing " })
+            await RejectAsync<IOException>(() => TextFileSnapshot.CreateAsync(Path.Join(temp.FullName, name), "invalid"));
+        string folder = temp.CreateSubdirectory("regular").FullName;
+        await RejectAsync<IOException>(() => TextFileSnapshot.CreateAsync(Path.Join(folder + ".", "result.txt"), "invalid"));
+        Check(!Directory.EnumerateFileSystemEntries(folder).Any(), "ambiguous parent must stay unchanged");
         File.Delete(path);
         await RejectAsync<IOException>(() => input.SaveAsync("gone"));
         Check(!File.Exists(path) && !temp.EnumerateFiles("state.txt.*.bak").Any(), "failed saves retain no drafts or backups");

@@ -18,9 +18,7 @@ public sealed partial class CompareView
         if(IsFolder||InSync)
         {
             if(_folders==null||_rootL==_syncSampleLeft)return null;
-            return new("Folders",_rootL,_rootR,_rules,HideBuild:HideBuild.IsChecked==true,Categories:_folderFilter,
-                Search:IsFolder?Search.Text:_filterText,Sort:_sortColumn,Descending:_descending,
-                Selected:(Entries.SelectedItem as FolderRow)?.RelativePath);
+            return FolderState();
         }
         if(_left==null||_right==null||_sampleCopies==Path.GetDirectoryName(_left))return null;
         if(_mode==FileModeChoice.Large)return new("Large",_left,_right,_rules,

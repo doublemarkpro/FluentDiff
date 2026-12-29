@@ -90,8 +90,13 @@ public static class GitConflicts
         await VerifyAsync(item,token);
         if(!saved.Path.Equals(item.FilePath,StringComparison.OrdinalIgnoreCase))
             throw new IOException("只能暂存已保存的原冲突文件。");
-        await saved.VerifyCurrentAsync(token);
-        await GitAsync(item.Root,["add","--",item.RelativePath],CancellationToken.None);
+        await saved.WithCurrentAsync(item.FilePath, async () =>
+        {
+            // Snapshot verification may be slow. Recheck the index afterwards
+            // and keep the saved bytes read-locked until Git has consumed them.
+            await VerifyAsync(item,token);
+            await GitAsync(item.Root,["add","--",item.RelativePath],CancellationToken.None);
+        },token);
         if((await UnmergedAsync(item.Root,item.RelativePath,CancellationToken.None)).Length!=0)
             throw new IOException("暂存后仍有未合并的索引条目，请检查仓库。");
     }

@@ -86,6 +86,8 @@ public sealed partial class CompareView
         void Add(string name,string icon,bool left,bool all,string help)
         {
             var b=Ui.Button(name,icon,()=>MergeBlocks(left,all),help);
+            if(all&&_widthMode==0&&b.Content is StackPanel panel&&panel.Children.Last() is TextBlock title)
+                title.Text=name[..^1];
             b.Tag=all;
             if(!all)b.Background=A.Selection;
             MergeActions.Children.Add(b);
@@ -143,6 +145,7 @@ public sealed partial class CompareView
         StateIcon.Glyph=active?"\uE70F":"\uE72E";
         StateLabel.Foreground=StateIcon.Foreground=Dirty||editing?A.Accent:A.Detail;
         SyncAvailability();
+        FileHeader.Padding=editing?new(0):new(3,0,15,0);
         AlignedLines.Visibility=Visible(!editing);
         TextEditors.Visibility=Visible(editing);
         if(_merge is not {} session)return;
@@ -211,11 +214,11 @@ public sealed partial class CompareView
             RefreshMerge();
             Status.Text="正在重新比较…";
             var m=original.Fork();
-            var (diff,width)=await Task.Run(()=>{
+            var (diff,measure)=await Task.Run(()=>{
                 mutate(m);
                 token.ThrowIfCancellationRequested();
                 var result=CompareSession(m,l,r,paste,options,token);
-                return (result,result.Rows.Select(row=>Math.Max(row.Left.Length,row.Right.Length)).DefaultIfEmpty(0).Max());
+                return (result,MeasureRows(result,token));
             },token);
             token.ThrowIfCancellationRequested();
             if(EditingText)EndEditor();
@@ -229,10 +232,9 @@ public sealed partial class CompareView
                 if(paste)SwapPasteInputs();
             }
             SetTextPaths();
-            _longest=Math.Min(8192,width)*8.05;
+            (_longest,_blockEnds)=measure;
             _find=-1;
-            _hunk=diff.Hunks.Count==0?0:advance?Math.Min(old,diff.Hunks.Count-1):
-                Enumerable.Range(0,diff.Hunks.Count).MinBy(i=>Math.Abs(diff.Hunks[i]-anchor));
+            _hunk=diff.Hunks.Count==0?0:advance?Math.Min(old,diff.Hunks.Count-1):NearestBlock(diff,anchor);
             InfoL.Text=diff.LeftLineEnding=="无"?"无换行":diff.LeftLineEnding;
             InfoR.Text=diff.RightLineEnding=="无"?"无换行":diff.RightLineEnding;
             FileActions();RenderText();SetPan();Jump(_hunk);

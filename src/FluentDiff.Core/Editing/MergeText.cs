@@ -7,8 +7,9 @@ public sealed partial class MergeSession
     /// <summary>Accept text from a control that collapses CRLF, LF and CR into one convention.</summary>
     public void EditNormalized(bool left, string text)
     {
+        ArgumentNullException.ThrowIfNull(text);
         string current = left ? Left : Right;
-        if (current == text) return;
+        if (current == text || text.Length <= TextComparer.MaxFileBytes && SameEditorText(current, text)) return;
         var comparison = TextComparer.Compare(current, text, new(IgnoreLineEndings: true));
         var rows = comparison.Rows;
         string preferred = DominantEnding(rows);
@@ -23,6 +24,22 @@ public sealed partial class MergeSession
             Append(result, preserved ? row.LeftEnding : preferred, preserved);
         }
         Edit(left, result.ToString());
+    }
+
+    // Opening and closing the editor often changes every CRLF to CR. Avoid a
+    // full diff and a replacement document when no logical content changed.
+    private static bool SameEditorText(ReadOnlySpan<char> current, ReadOnlySpan<char> edited)
+    {
+        while (!current.IsEmpty && !edited.IsEmpty)
+        {
+            int end = current.IndexOfAny('\r', '\n');
+            if (end < 0) return current.SequenceEqual(edited);
+            if (edited.Length <= end || edited[end] is not ('\r' or '\n') ||
+                !current[..end].SequenceEqual(edited[..end])) return false;
+            current = current[(end + (current[end..].StartsWith("\r\n") ? 2 : 1))..];
+            edited = edited[(end + (edited[end..].StartsWith("\r\n") ? 2 : 1))..];
+        }
+        return current.IsEmpty && edited.IsEmpty;
     }
 
     private static string DominantEnding(IReadOnlyList<TextDiffRow> rows)

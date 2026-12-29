@@ -43,7 +43,22 @@ public sealed partial class CompareView
         }
         return null;
     }
-    Task Scan(CancellationToken token)=>Scan(token,null);
+    CompareTab FolderState()=>new("Folders",_rootL,_rootR,_rules,HideBuild:HideBuild.IsChecked==true,
+        Categories:_folderFilter,Search:IsFolder?Search.Text:_filterText,Sort:_sortColumn,Descending:_descending,
+        Selected:(Entries.SelectedItem as FolderRow)?.RelativePath);
+
+    // A rescan after an edit or sync must preserve the same scope. Numeric
+    // row IDs are not stable if files were added or removed in the meantime.
+    Task Scan(CancellationToken token)
+    {
+        _folds.Clear();
+        return Scan(token,FolderState());
+    }
+    void FlushFolderSearch()
+    {
+        if(!IsFolder||_filterText==Search.Text)return;
+        _debounce.Stop();_filterText=Search.Text;RenderFolder();
+    }
     async Task Scan(CancellationToken token,CompareTab? restore)
     {
         Display(Page.Folders);
@@ -97,14 +112,21 @@ public sealed partial class CompareView
             if(button.Content is StackPanel panel&&panel.Children.Last() is TextBlock title)
             {
                 string full=AutomationProperties.GetName(button);
-                title.Text=mode==2?full:full[2..];
+                title.Text=mode==2?full+"原文":full[2..];
             }
+        if(!EditingText)
+            foreach(var button in MergeActions.Children.OfType<Button>())
+                if(button.Content is StackPanel panel&&panel.Children.Last() is TextBlock label)
+                {
+                    string name=AutomationProperties.GetName(button);
+                    label.Text=mode==0&&name.StartsWith("全部到")?name[..^1]:name;
+                }
         ExportCaption.Visibility=Visible(mode>=1);
         ToolsCaption.Visibility=Visible(mode==2);
         if(IsFolder&&_folders!=null)RenderFolder();
         if(InSync)RenderSync();
         if(InThree)RefreshThreeTheme();
-        if(_page==Page.File){FileActions();ResizeEngineering();}
+        if(_page==Page.File){FileActions();ResizeEngineering();if(!EditingText&&_comparison!=null)UpdateBlock();}
     }
 
     // IDs arrive in DFS order. Propagate counts to parents in a single reverse pass.

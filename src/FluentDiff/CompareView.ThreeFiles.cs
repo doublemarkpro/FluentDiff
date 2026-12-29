@@ -17,9 +17,6 @@ public sealed partial class CompareView
 
     void SetupThree()
     {
-        Advanced.Children.Add(Ui.Button("三方比较","\uE8FD",()=>ChooseThree("","",""),"选择基准、本地和传入文件"));
-        Advanced.Children.Add(Ui.Button("Git 冲突","\uE8AD",ChooseRepo,"从 Git 索引读取冲突版本"));
-        Advanced.Children.Add(Ui.Button("三方示例","\uE8F1",OpenThreeDemo));
         ThreeLines.ItemClick+=(_,e)=>{if(e.ClickedItem is ThreeRow row)SelectThree(row.Block,false);};
         WholeResult.Click+=(_,_)=>{if(FreeThree||_staged){_wholeThree=!_wholeThree;ShowResult();}};
     }
@@ -84,7 +81,8 @@ public sealed partial class CompareView
 
     static string CleanPath(string path)
     {
-        string value=path.Trim().Trim('"');
+        string value=path.TrimStart().Trim('"');
+        SyncIO.ValidatePathSpelling(value);
         return value.Length==0?throw new ArgumentException("请填写完整的路径。"):Path.GetFullPath(value);
     }
     internal void OpenGit(string root,string? relative=null)

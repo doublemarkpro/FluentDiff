@@ -54,7 +54,7 @@ public sealed partial class CompareView
             _skipConflicts=Ui.Button("跳过所有冲突","",SkipUnresolved);
             Nav.Children.Add(_skipConflicts);
             _executeSync=new Button{Content="执行同步",FontSize=13,Style=(Style)Application.Current.Resources["AccentButtonStyle"],
-                Background=A.Accent,Foreground=A.AccentText,Padding=new(17,4,17,4),Margin=new(6,0,0,0)};
+                Background=A.Accent,Foreground=A.AccentText,Height=32,VerticalContentAlignment=VerticalAlignment.Center,Padding=new(17,0,17,0),Margin=new(6,0,0,0)};
             AutomationProperties.SetName(_executeSync,"执行同步");
             ToolTipService.SetToolTip(_executeSync,"核对清单后确认执行 (Ctrl+Enter)");
             _executeSync.Click+=(_,_)=>ExecuteSync();
