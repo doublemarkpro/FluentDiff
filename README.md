@@ -1,16 +1,76 @@
 # FluentDiff
 
-Windows x64 上的 WinUI 3 比较与合并工具。支持压缩包、Excel / CSV、JSON / XML、资源管理器右键比较、多标签会话、自定义规则与过滤器、三方合并、Git 冲突、目录双向同步、文本编辑、图片叠加、像素差异、二进制、HEX/BIN 按地址比较、MAP 内存分析和离线报告。
+Windows x64 上的 WinUI 3 比较与合并工具。支持大文件分块核对、批量比较、命令行自动化、压缩包、Excel / CSV、JSON / XML、资源管理器右键比较、多标签会话、自定义规则与过滤器、三方合并、Git 冲突、目录双向同步、文本编辑、图片叠加、像素差异、二进制、HEX/BIN 按地址比较、MAP 内存分析和离线报告。
 
-**[下载安装程序](https://github.com/doublemarkpro/FluentDiff/releases/latest/download/FluentDiff-Setup-x64.exe)**　·　[0.8.0 便携版](https://github.com/doublemarkpro/FluentDiff/releases/download/v0.8.0/FluentDiff-win-x64.zip)　·　[更新记录](https://github.com/doublemarkpro/FluentDiff/releases/latest)　·　[MIT 许可证](LICENSE)
+**[下载安装程序](https://github.com/doublemarkpro/FluentDiff/releases/latest/download/FluentDiff-Setup-x64.exe)**　·　[0.9.0 便携版](https://github.com/doublemarkpro/FluentDiff/releases/download/v0.9.0/FluentDiff-win-x64.zip)　·　[更新记录](https://github.com/doublemarkpro/FluentDiff/releases/latest)　·　[MIT 许可证](LICENSE)
 
-![FluentDiff 表格比较与首列对齐](docs/screenshots/table.png)
+[查看窄窗口布局](docs/screenshots/batch-narrow.png)　·　[开发与验收](docs/开发与验收.md)　·　[发布与更新](docs/发布.md)
 
-## 0.8 新功能
+## 0.9 新功能
+
+### 批量比较
+
+按 **Ctrl+B**，添加文件对或目录对，选择比较方式，按 **F5** 或 **Ctrl+Enter** 运行。双击完成的任务可以在新标签查看详情。缺失文件、读取失败、规则不适用会标为错误，后面的任务继续执行。
+
+![批量比较结果](docs/screenshots/batch.png)
+
+- **Ctrl+S** 保存任务清单，**Ctrl+E** 导出 HTML、CSV 或 JSON 汇总。报告请使用新的文件名。
+- 运行 `FluentDiff.exe --batch-demo` 可直接查看 11 对示例。运行 `FluentDiff.exe --batch-ui .\Samples\Batch.json` 可先检查清单，再决定是否执行。
+- 一份 UTF-8 JSON 清单最大 4 MiB、最多 1,000 对。相对路径以清单目录为准。任务按顺序执行，批量比较不会修改输入文件。
+
+### 命令行与持续集成
+
+在程序目录下运行。脚本可等待 `FluentDiff.Cli.exe` 结束，读取标准输出和退出码。单次比较的相对路径以当前工作目录为准。
+
+```powershell
+.\FluentDiff.Cli.exe --batch .\Samples\Batch.json --json
+$LASTEXITCODE
+.\FluentDiff.Cli.exe --compare old.bin new.bin --mode bytes --report result.html
+.\FluentDiff.Cli.exe --compare old.csv new.csv --by-key --json
+.\FluentDiff.Cli.exe --compare left right --mode folders --include "*.c;*.h" --exclude "build/"
+.\FluentDiff.Cli.exe --help
+```
+
+| 退出码 | 含义 |
+| --- | --- |
+| `0` | 全部相同 |
+| `1` | 至少一项有差异，且没有错误。随附示例的预期结果为 10 对不同、1 对相同 |
+| `2` | 参数、比较或导出错误，优先于差异 |
+| `130` | 通过 Ctrl+C 取消 |
+
+`--json` 输出 UTF-8 JSON，`--report` 保存汇总。单次比较用 `--mode` 指定方式，批量任务在各自的 `mode` 字段设置。可选值为 `auto`、`bytes`、`text`、`folders`、`table`、`archive`、`json`、`xml`。默认自动识别目录、表格、压缩包、JSON 和 XML。普通文件默认逐字节核对。要忽略大小写或换行等差异，可使用 `--mode text --ignore-case --ignore-line-endings`。文本规则和专用格式受各自的解析上限约束。
+
+清单的最小示例见下方。另有[完整清单](src/FluentDiff/Samples/Batch.json)。
+
+```json
+{
+  "version": 1,
+  "jobs": [
+    { "left": "old.csv", "right": "new.csv", "mode": "table", "byKey": true },
+    { "left": "old.c", "right": "new.c", "mode": "text", "rules": { "ignoreCase": true } }
+  ]
+}
+```
+
+### 大文件
+
+普通文件超过 **32 MiB** 或文本超过 **50 万行** 时，桌面比较自动使用大文件视图，也可手动选择「大文件」。按相同偏移分块读取，支持取消、64 位十六进制定位和会话恢复。插入字节后，后续内容可能因偏移改变而连续显示为差异。
+
+- **F7 / F8** 跳转差异，**Ctrl+D** 切换区间列表。扫描统计全部差异字节和连续区间，导航与明细报告保留前 10 万个区间。
+- 十六进制每页读取 4 KiB。切换「文本片段」可在当前位置对照约 480 字节的上下文，按字符边界补齐。片段内行号与局部行对齐仅用于预览，统计始终按文件字节计算。
+- 大文件视图只读。原有的表格、固件、图片等专用解析器保留各自上限。如只需验证文件内容一致，可手动指定 `bytes`。
+
+| [十六进制定位](docs/screenshots/stream-hex.png) | [文本片段](docs/screenshots/stream-text.png) |
+| --- | --- |
+| ![十六进制偏移](docs/screenshots/stream-hex.png) | ![查看文本片段](docs/screenshots/stream-text.png) |
+
+## 表格、压缩包与结构化数据
 
 在首页点 **数据示例**，或运行 `FluentDiff.exe --documents`。五个标签分别打开 Excel、CSV、ZIP、JSON、XML 示例。使用自己的文件时可直接拖入两份文件。程序按扩展名选择视图，路径栏下拉菜单可切换到文本或二进制比较。
 
 ### Excel 与 CSV
+
+![FluentDiff 表格比较与首列对齐](docs/screenshots/table.png)
 
 - 支持 `.xlsx`、`.xlsm`、`.csv` 和 `.tsv`，无需安装 Excel。工作簿按工作表名称配对，默认按单元格地址对齐。与 CSV 或 TSV 混合比较时用第一张工作表的值对照文本表，其余工作表作为单侧内容列出。旧式 `.xls` 和 `.xlsb` 请先转换。
 - 点「首列对齐」可消除行顺序变化的干扰。第 1 行用作表头，其余行的首列须为唯一、非空的单行键，最长 128 个字符。结果显示键、列和两侧实际地址。示例工作簿默认开启此选项及「仅看差异」。
@@ -84,8 +144,8 @@ JSON 按键路径和数组下标比较，区分数值、字符串、布尔和空
 | 版本 | 适用情况 |
 | --- | --- |
 | [安装版](https://github.com/doublemarkpro/FluentDiff/releases/latest) | 推荐。按当前用户安装，缺少运行库时先列出明细，确认后从 Microsoft 下载 |
-| [便携版](https://github.com/doublemarkpro/FluentDiff/releases/download/v0.8.0/FluentDiff-win-x64.zip) | 自带 .NET 和 Windows App Runtime。完整解压到独立目录，运行 `FluentDiff.exe` |
-| [轻量版](https://github.com/doublemarkpro/FluentDiff/releases/download/v0.8.0/FluentDiff-lite-x64.zip) | 已安装 x64 .NET Runtime 11.0.1 或同系列更新补丁、Windows App Runtime 2.7 和 VC++ 运行库 |
+| [便携版](https://github.com/doublemarkpro/FluentDiff/releases/download/v0.9.0/FluentDiff-win-x64.zip) | 自带 .NET 和 Windows App Runtime。完整解压到独立目录，运行 `FluentDiff.exe` |
+| [轻量版](https://github.com/doublemarkpro/FluentDiff/releases/download/v0.9.0/FluentDiff-lite-x64.zip) | 已安装 x64 .NET Runtime 11.0.1 或同系列更新补丁、Windows App Runtime 2.7 和 VC++ 运行库 |
 
 点标题栏右上角的「检查更新」，从 GitHub Releases 读取签名清单。确认更新后优先使用适用的差分包，也支持回退至完整包。安装前会检查未保存的编辑、同步选择和同目录其他实例。更新保留现有示例文件。
 
@@ -223,10 +283,10 @@ JSON 按键路径和数组下标比较，区分数值、字符串、布尔和空
 
 - 图片每侧文件最多 **64 MiB**。单张图片和左上对齐后的外接矩形均最多 **16,777,216 像素**。原图超限时可改用文件字节比较。
 
-- 文件文本预览每侧最多 **32 MiB、50 万行**，单行最多显示前 8192 个字符。大量改动超出计算预算时，部分段落会粗略对齐。
+- 完整文本对齐每侧最多 **32 MiB、50 万行**，单行最多显示前 8192 个字符。大量改动超出计算预算时，部分段落会粗略对齐。
 - 任一侧超过 4,194,304 个 UTF-16 代码单元时，禁用全文编辑，仍可按块合并。保存结果按实际编码计算，上限为 32 MiB。会话关闭后不恢复撤销历史。
 - 列表每页最多显示 1,000 行。超过一页时可用底栏按钮翻页。差异跳转和查找跨页生效。
-- 完整二进制和固件比较每侧最多 **32 MiB**，MAP 每侧最多 **64 MiB**。Intel HEX 最多支持 262,144 个离散数据段，校验和错误、记录重叠和地址溢出会提示出错。
+- 常规二进制视图和固件比较每侧最多 **32 MiB**，更大的原始文件可用大文件视图，MAP 每侧最多 **64 MiB**。Intel HEX 最多支持 262,144 个离散数据段，校验和错误、记录重叠和地址溢出会提示出错。
 - 自动模式会为可读取的成对二进制文件打开完整比较。超过上限的普通文件、单侧二进制或手动文本解码失败时可使用前 **4096 字节**预览。目录按字节判等不受预览上限限制。
 
 ## 常用快捷键
@@ -257,13 +317,16 @@ JSON 按键路径和数组下标比较，区分数值、字符串、布尔和空
 
 ## 从源码构建
 
-安装 .NET 11 SDK 和 Git for Windows 后，在仓库根目录用 PowerShell 7 运行 `.\build.ps1`。脚本还原、编译并运行核心测试，在 `artifacts` 下生成依赖运行库的开发包 `FluentDiff-0.8.0-win-x64.zip` 和 SHA-256 校验文件。单独测试可运行 `dotnet run --project tests\FluentDiff.Tests`、`dotnet run --project tests\Updater`。制作安装程序和双版本更新包见 [发布指南](docs/发布.md)。
+安装 .NET 11 SDK 和 Git for Windows 后，在仓库根目录用 PowerShell 7 运行 `.\build.ps1`。脚本还原、编译并运行核心测试，在 `artifacts` 下生成依赖运行库的开发包 `FluentDiff-0.9.0-win-x64.zip` 和 SHA-256 校验文件。单独测试可运行 `dotnet run --project tests\FluentDiff.Tests`、`dotnet run --project tests\Updater`。制作安装程序和双版本更新包见 [发布指南](docs/发布.md)。
 
 桌面回归可在 Windows PowerShell 5.1 中运行以下命令。脚本会启动独立窗口，使用 UI Automation 校验交互，结束后关闭测试实例。
 
 ```powershell
-$exe = Resolve-Path .\artifacts\FluentDiff-0.8.0-win-x64\FluentDiff.exe
+$exe = Resolve-Path .\artifacts\FluentDiff-0.9.0-win-x64\FluentDiff.exe
 .\tests\FluentDiff.UI.Tests\Smoke.ps1 -Exe $exe -Extended
+.\tests\FluentDiff.UI.Tests\Batch.ps1 -Exe $exe
+.\tests\FluentDiff.UI.Tests\Stream.ps1 -Exe $exe
+.\tests\FluentDiff.UI.Tests\CommandLine.ps1 -Exe $exe
 .\tests\FluentDiff.UI.Tests\LargeFiles.ps1 -Exe $exe
 .\tests\FluentDiff.UI.Tests\Engineering.ps1 -Exe $exe
 .\tests\FluentDiff.UI.Tests\Images.ps1 -Exe $exe
