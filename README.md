@@ -60,8 +60,8 @@ Windows x64 上的 WinUI 3 比较与合并工具。支持资源管理器右键�
 
 | 安装向导 | 应用内更新 |
 | --- | --- |
-| ![浅色安装向导](docs/screenshots/setup.png) | ![检查更新](docs/screenshots/update.png) |
-| [深色界面](docs/screenshots/setup-dark.png) | [发现新版](docs/screenshots/update-offer.png) · [下载进度](docs/screenshots/update-progress.png) |
+| ![浅色安装向导](docs/screenshots/setup.png) | ![0.6.0 至 0.7.0 增量更新](docs/screenshots/delta-offer.png) |
+| [深色界面](docs/screenshots/setup-dark.png) | [校验增量包](docs/screenshots/delta-verify.png) · [重启完成](docs/screenshots/delta-complete.png) · [升级实测](docs/发布.md) |
 
 把两项一起拖进窗口，或分别将它们拖到左、右两侧。也可以点「选择文件」或「选择文件夹」，或在顶部填好两条路径后按 Enter。临时核对两段代码时，点「粘贴文本」，填入两侧内容，按 Ctrl+Enter。
 
