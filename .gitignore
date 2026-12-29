@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+.vs/
+artifacts/
+*.user
+*.suo
+*.pem
+*.pfx
+*.key
+*.snk
+*.userprefs
+.env
+.env.*
+*.bak
+*.log
+TestResults/

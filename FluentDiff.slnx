@@ -1,0 +1,24 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FluentDiff.Core/FluentDiff.Core.csproj" />
+    <Project Path="src/FluentDiff.Engineering/FluentDiff.Engineering.csproj" />
+    <Project Path="src/FluentDiff/FluentDiff.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FluentDiff.Tests/FluentDiff.Tests.csproj" />
+  </Folder>
+  <Folder Name="/规划/">
+    <File Path="README.md" />
+    <File Path="docs/产品与界面.md" />
+    <File Path="docs/开发与验收.md" />
+  </Folder>
+  <Folder Name="/界面原型/">
+    <File Path="docs/prototype/index.html" />
+    <File Path="docs/prototype/layout.css" />
+    <File Path="docs/prototype/prototype.js" />
+    <File Path="docs/prototype/samples.js" />
+    <File Path="docs/folders.png" />
+    <File Path="docs/text.png" />
+    <File Path="docs/appearance.png" />
+  </Folder>
+</Solution>

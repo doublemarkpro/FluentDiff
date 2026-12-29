@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>FluentDiff · 交互原型</title>
+<link rel="stylesheet" href="layout.css">
+<script src="samples.js" defer></script>
+<script src="prototype.js" defer></script>
+</head>
+<body>
+<header>
+  <svg width="19" height="19" viewBox="0 0 24 24" role="img" aria-label="FluentDiff"><defs><linearGradient id="a" x2=".5" y2="1"><stop stop-color="#35b9ff"/><stop offset="1" stop-color="#1556c3"/></linearGradient><linearGradient id="b" x2=".7" y2="1"><stop stop-color="#27d2b3"/><stop offset="1" stop-color="#00878a"/></linearGradient></defs><rect x="1" y="1" height="18" width="15" rx="3.6" fill="url(#a)"/><rect x="8" y="6" height="17" width="15" rx="3.6" fill="url(#b)"/><path d="M4 6h6m2 9h7m-3.5-3.5v7" stroke="white" stroke-width="1.9" stroke-linecap="round"/></svg>
+  <strong>FluentDiff</strong>
+  <span class="vline"></span>
+  <button id="home" aria-label="选择比较示例" title="比较示例 (Ctrl+N)"><i>&#xe710;</i>新建比较</button>
+  <div id="tabs"></div>
+  <span class="spring"></span>
+  <button title="快捷键 (F1)" aria-label="快捷键" id="help"><i>&#xe897;</i></button>
+  <button title="个性化 (Ctrl+,)" aria-label="个性化" id="prefs"><i>&#xe713;</i></button>
+  <span id="caption" aria-hidden="true"><i>&#xe921;</i><i>&#xe922;</i><i>&#xe8bb;</i></span>
+</header>
+<section class="pathbar" aria-label="比较对象">
+ <button id="leftPath" class="path" title="选择示例"></button>
+ <button id="swap" title="交换左右 (Ctrl+Shift+S)" aria-label="交换左右"><i>&#xe8ab;</i></button>
+ <button id="rightPath" class="path" title="选择示例"></button>
+</section>
+<nav>
+ <div id="dirBar"></div>
+ <div id="textBar" hidden>
+  <button id="back"><i>&#xe72b;</i>返回目录</button><span class="vline"></span>
+  <button id="only"><i>&#xe8fd;</i>仅看差异</button>
+  <button id="spaces">忽略行尾空格</button>
+ </div>
+ <span class="spring"></span>
+ <div id="options"><label><input type="checkbox" checked id="hide">隐藏中间文件</label>
+ <span class="vline"></span><label class="search"><i>&#xe721;</i><input type="search" id="search" aria-label="筛选路径" placeholder="筛选路径"></label></div>
+ <div id="pager" hidden><span id="counter"></span><button id="prev" title="上一处差异 (F7)" aria-label="上一处差异"><i>&#xe74a;</i></button><button id="next" title="下一处差异 (F8)" aria-label="下一处差异"><i>&#xe74b;</i></button></div>
+</nav>
+<main>
+  <section id="folders" aria-label="目录比较">
+    <div id="columns" class="cols"></div>
+    <div id="tree" role="tree" aria-label="配对目录"></div>
+    <div id="inspector"><span id="detail"></span><button id="open" class="primary">查看差异</button></div>
+  </section>
+  <section id="files" hidden aria-label="文件对比">
+    <div id="fileHeader"></div><div id="editor"><div id="lines"></div><div id="ruler" aria-label="差异概览"></div></div>
+    <div id="compareNote"></div>
+  </section>
+</main>
+<footer><span id="summary" role="status"></span><span class="spring"></span><span class="demo"><i>&#xe72e;</i>只读原型 · 示例数据</span></footer>
+<dialog id="choose">
+ <h2>新建比较 <button class="close" aria-label="关闭"><i>&#xe8bb;</i></button></h2>
+ <p>选择一组示例体验比较。原型不读取本机文件。</p>
+ <div id="examples"></div>
+</dialog>
+<dialog id="settings">
+ <h2>个性化 <button id="reset"><i>&#xe777;</i>恢复默认</button></h2>
+ <div class="line"><strong>外观模式</strong><div class="group" id="modes"></div></div>
+ <div class="line"><strong>主题配色</strong><code id="color"></code></div>
+ <div id="swatches"></div>
+ <div class="line"><strong>目录行高</strong><div id="density" class="group"></div></div>
+ <div class="actions"><button class="close">取消</button><button id="save" class="primary">保存</button></div>
+</dialog>
+<dialog id="keys">
+ <h2>原型快捷键 <button class="close" aria-label="关闭"><i>&#xe8bb;</i></button></h2>
+ <dl>
+ <dt>选择示例</dt><dd>Ctrl + N</dd><dt>交换左右</dt><dd>Ctrl + Shift + S</dd><dt>筛选路径</dt><dd>Ctrl + F</dd>
+ <dt>查看文件 / 展开目录</dt><dd>Enter 或双击</dd><dt>上一处 / 下一处差异</dt><dd>F7 / F8 或 Alt + ↑ / ↓</dd>
+ <dt>返回目录 / 关闭对话框</dt><dd>Esc</dd><dt>个性化</dt><dd>Ctrl + ,</dd></dl>
+ <p>浏览器可能保留部分组合键。所有操作均可通过窗口内的按钮完成。</p>
+</dialog>
+</body>
+</html>

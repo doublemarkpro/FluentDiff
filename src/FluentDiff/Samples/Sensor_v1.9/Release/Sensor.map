@@ -1,0 +1,54 @@
+Sensor v1.9    Keil armlink    Demonstration data
+
+Image Symbol Table
+
+    Symbol Name           Value        Type          Size   Object(Section)
+    main                  0x08000001   Thumb Code     360   main.o(.text)
+    board_init            0x08000169   Thumb Code     104   board.o(.text)
+    read_sample           0x080001d1   Thumb Code     608   sensor.o(.text)
+    uart_init             0x08000431   Thumb Code     224   uart.o(.text)
+    calibrate             0x08000511   Thumb Code     288   calibrate.o(.text)
+    delay_ms              0x08000631   Thumb Code      96   board.o(.text)
+    adc_init              0x08000691   Thumb Code     320   adc.o(.text)
+    adc_read              0x080007d1   Thumb Code     368   adc.o(.text)
+    __runtime             0x08000941   Thumb Code   26112   runtime.o(.text)
+    filter_coeffs         0x08006f40   Data          1024   sensor.o(.constdata)
+    uart_config           0x20000000   Data            32   uart.o(.data)
+    sensor_config         0x20000020   Data            64   sensor.o(.data)
+    sample_window         0x20000060   Data           128   sensor.o(.bss)
+    rx_ring               0x200000e0   Data           320   uart.o(.bss)
+    tx_ring               0x20000220   Data           128   uart.o(.bss)
+    scratch               0x200002a0   Data           448   main.o(.bss)
+    dma_frame             0x20000460   Data            64   uart.o(.bss)
+    Stack_Mem             0x200004a0   Data          1024   startup.o(STACK)
+
+Memory Map of the image
+
+  Load Region LR_IROM1 (Base: 0x08000000, Size: 0x000073a0, Max: 0x00020000, ABSOLUTE)
+  Execution Region ER_IROM1 (Exec base: 0x08000000, Load base: 0x08000000, Size: 0x00007340, Max: 0x00020000, ABSOLUTE)
+
+    Exec Addr    Load Addr    Size         Type   Attr  Idx  Section       Object
+    0x08000000   0x08000000   0x00000168   Code   RO     1  .text         main.o
+    0x08000168   0x08000168   0x00000068   Code   RO     2  .text         board.o
+    0x080001d0   0x080001d0   0x00000260   Code   RO     3  .text         sensor.o
+    0x08000430   0x08000430   0x000000e0   Code   RO     4  .text         uart.o
+    0x08000510   0x08000510   0x00000120   Code   RO     5  .text         calibrate.o
+    0x08000630   0x08000630   0x00000060   Code   RO     6  .text         board.o
+    0x08000690   0x08000690   0x00000140   Code   RO     7  .text         adc.o
+    0x080007d0   0x080007d0   0x00000170   Code   RO     8  .text         adc.o
+    0x08000940   0x08000940   0x00006600   Code   RO     9  .text         runtime.o
+    0x08006f40   0x08006f40   0x00000400   Data   RO    10  .constdata    sensor.o
+
+  Execution Region RW_IRAM1 (Exec base: 0x20000000, Load base: 0x08007340, Size: 0x000008a0, Max: 0x00005000, ABSOLUTE)
+
+    Exec Addr    Load Addr    Size         Type   Attr  Idx  Section       Object
+    0x20000000   0x08007340   0x00000020   Data   RW    11  .data         uart.o
+    0x20000020   0x08007360   0x00000040   Data   RW    12  .data         sensor.o
+    0x20000060   -            0x00000080   Zero   RW    13  .bss          sensor.o
+    0x200000e0   -            0x00000140   Zero   RW    14  .bss          uart.o
+    0x20000220   -            0x00000080   Zero   RW    15  .bss          uart.o
+    0x200002a0   -            0x000001c0   Zero   RW    16  .bss          main.o
+    0x20000460   -            0x00000040   Zero   RW    17  .bss          uart.o
+    0x200004a0   -            0x00000400   Zero   RW    18  STACK         startup.o
+
+Program Size: Code=28480 RO-data=1024 RW-data=96 ZI-data=2112

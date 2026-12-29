@@ -1,0 +1,4 @@
+# Preserve the byte-for-byte fixtures, including CRLF and mock object files.
+src/FluentDiff/Samples/** -text whitespace=cr-at-eol
+# The GBK header deliberately ends line 20 with two spaces.
+src/FluentDiff/Samples/Sensor_v1.8/Core/config.h -diff

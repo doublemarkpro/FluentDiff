@@ -1,0 +1,31 @@
+<Window x:Class="FluentDiff.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="FluentDiff">
+ <Grid x:Name="Root" RowDefinitions="34,*">
+  <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto" Margin="17,0,0,0">
+   <StackPanel Orientation="Horizontal" Spacing="9" Margin="0,0,14,0" VerticalAlignment="Center">
+    <Image Source="ms-appx:///Assets/Logo.png" Width="19" Height="19"/>
+    <TextBlock Text="FluentDiff" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+   </StackPanel>
+   <Button Grid.Column="1" x:Name="NewButton" Click="NewClicked" AutomationProperties.Name="新建比较" ToolTipService.ToolTip="新建比较 (Ctrl+N)" Style="{StaticResource SubtleButtonStyle}" Height="31" Padding="8,0">
+    <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE710;" FontSize="14"/><TextBlock Text="新建比较" FontSize="13"/></StackPanel>
+   </Button>
+   <ScrollViewer x:Name="TabScroller" Grid.Column="2" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled"
+      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" IsTabStop="False">
+    <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center"/>
+   </ScrollViewer>
+   <Grid Grid.Column="3" Background="Transparent" x:Name="DragArea"/>
+   <Button x:Name="Help" Grid.Column="4" ToolTipService.ToolTip="帮助 (F1)" AutomationProperties.Name="快捷键" Style="{StaticResource SubtleButtonStyle}" Height="31" Width="38" Padding="0">
+    <FontIcon Glyph="&#xE897;" FontSize="16"/>
+   </Button>
+   <Button x:Name="UpdatesButton" Grid.Column="5" ToolTipService.ToolTip="检查更新" AutomationProperties.Name="检查更新" Style="{StaticResource SubtleButtonStyle}" Height="31" Width="38" Padding="0">
+    <FontIcon Glyph="&#xE895;" FontSize="16"/>
+   </Button>
+   <Button x:Name="Settings" Grid.Column="6" ToolTipService.ToolTip="个性化 (Ctrl+,)" AutomationProperties.Name="个性化" Style="{StaticResource SubtleButtonStyle}" Height="31" Width="38" Padding="0">
+    <FontIcon Glyph="&#xE713;" FontSize="16"/>
+   </Button>
+   <Grid Grid.Column="7" x:Name="CaptionSpace" Width="144"/>
+  </Grid>
+  <Grid x:Name="Sessions" Grid.Row="1"/>
+ </Grid>
+</Window>
