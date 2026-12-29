@@ -45,7 +45,8 @@ internal static class WorkspaceTests
             WorkspaceStore.Export(path,session);
             Reject(()=>WorkspaceStore.Export(path,session));
             Check(WorkspaceStore.Import(path).Tabs.SequenceEqual(session.Tabs));
-            Reject(()=>store.Save(session with {Active=8},true));
+            Reject(()=>store.Save(session with {Active=session.Tabs.Length},true));
+            Reject(()=>store.Save(session with {Active=-1},true));
             Reject(()=>other.Save(session with{Format=2},true));
             Reject(()=>store.Save(session with{Tabs=[first with{Kind="Execute"}],Active=0},true));
             Reject(()=>store.Save(session with{Tabs=[first with{Kind="Git",Right="../escape"}],Active=0},true));
