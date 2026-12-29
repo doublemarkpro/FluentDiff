@@ -28,7 +28,12 @@ Windows x64 上的 WinUI 3 比较与合并工具。支持三方合并、Git 冲�
 | [便携版](https://github.com/doublemarkpro/FluentDiff/releases/download/v0.6.0/FluentDiff-win-x64.zip) | 自带 .NET 和 Windows App Runtime。完整解压到独立目录，运行 `FluentDiff.exe` |
 | [轻量版](https://github.com/doublemarkpro/FluentDiff/releases/download/v0.6.0/FluentDiff-lite-x64.zip) | 已安装 x64 .NET Runtime 11.0.1 或同系列更新补丁、Windows App Runtime 2.7 和 VC++ 运行库 |
 
-点标题栏右上角的「检查更新」，从 GitHub Releases 读取签名清单。确认更新后优先使用适用的差分包，也支持回退至完整包。安装前会检查未保存的编辑、同步选择和同目录其他实例。更新保留现有示例文件。[查看安装向导](docs/screenshots/setup.png)
+点标题栏右上角的「检查更新」，从 GitHub Releases 读取签名清单。确认更新后优先使用适用的差分包，也支持回退至完整包。安装前会检查未保存的编辑、同步选择和同目录其他实例。更新保留现有示例文件。
+
+| 安装向导 | 应用内更新 |
+| --- | --- |
+| ![浅色安装向导](docs/screenshots/setup.png) | ![检查更新](docs/screenshots/update.png) |
+| [深色界面](docs/screenshots/setup-dark.png) | [发现新版](docs/screenshots/update-offer.png) · [下载进度](docs/screenshots/update-progress.png) |
 
 把两项一起拖进窗口，或分别将它们拖到左、右两侧。也可以点「选择文件」或「选择文件夹」，或在顶部填好两条路径后按 Enter。临时核对两段代码时，点「粘贴文本」，填入两侧内容，按 Ctrl+Enter。
 
@@ -205,6 +210,7 @@ $exe = Resolve-Path .\artifacts\FluentDiff-0.6.0-win-x64\FluentDiff.exe
 .\tests\FluentDiff.UI.Tests\Merge.ps1 -Exe $exe
 .\tests\FluentDiff.UI.Tests\Sync.ps1 -Exe $exe
 .\tests\FluentDiff.UI.Tests\Three.ps1 -Exe $exe
+.\tests\FluentDiff.UI.Tests\Three.ps1 -Exe $exe -GitToolOnly
 ```
 
 [产品与界面](docs/产品与界面.md) · [开发与验收](docs/开发与验收.md) · [离线原型](docs/prototype/index.html) 仅供设计参考，含尚未实现的功能。
