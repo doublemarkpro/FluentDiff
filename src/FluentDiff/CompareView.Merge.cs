@@ -18,13 +18,14 @@ public sealed partial class CompareView
     bool Dirty => _merge is {LeftDirty:true} or {RightDirty:true};
     string DirtyLabel => _merge?.LeftDirty==true ? _merge.RightDirty?"两侧":"左侧" : "右侧";
     internal bool IsSaving { get; private set; }
-    internal bool HasChanges => ThreeDirty || Dirty || _changingText || (EditingText && ActiveEditor.Text!=_editorBaseline);
+    internal bool HasChanges => InBatch?_planDirty||Working:ThreeDirty || Dirty || _changingText || (EditingText && ActiveEditor.Text!=_editorBaseline);
 
     internal async Task<bool> CanLeaveAsync()
     {
         if(IsSaving)return false;
         if(InSync)return await DiscardPlanAsync();
         if(!HasChanges)return true;
+        if(InBatch)return await _window.AskAsync("关闭批量比较？","尚未保存的清单或正在运行的任务将被放弃。","放弃并关闭")==ContentDialogResult.Primary;
         return await _window.AskAsync("放弃未保存的更改？",
             $"{Caption.TrimStart('●',' ')} 中的更改尚未保存。放弃后将无法撤销。","放弃更改")==ContentDialogResult.Primary;
     }
@@ -32,6 +33,7 @@ public sealed partial class CompareView
     {
         if(_closed||IsSaving)return true;
         if(InThree||_window.MergeTool)return true;
+        if(InBatch)return Working;
         if(InSync){AlertUser("请先返回目录，或按 Ctrl+N 新建比较。");return true;}
         if(!Dirty&&!EditingText&&!_changingText)return false;
         AlertUser("请先完成编辑并保存，或返回后放弃更改。也可以按 Ctrl+N 新建比较。");

@@ -98,6 +98,9 @@ public sealed partial class MainWindow : Window
         else if (args is ["--images"]) view.OpenImages();
         else if (args is ["--engineering"]) OpenEngineering(view);
         else if (args is ["--documents"]) OpenDocuments(view);
+        else if (args is ["--batch-ui"]) view.OpenBatch();
+        else if (args is ["--batch-ui",var plan]) view.OpenBatch(path:plan);
+        else if (args is ["--batch-demo"]) view.OpenBatch(demo:true);
         else if (args is ["--update-started" or "--update-restored",..]) return;
         else if (args is [var l,var r]) view.LoadPaths(l,r);
         else if (args is [var single]) view.LoadPaths(single,"");
@@ -146,7 +149,7 @@ public sealed partial class MainWindow : Window
             var active = view == _current;
             var group = new Grid { Height=30, CornerRadius=new(5), Background=active ? A.Paper : null };
             var panel = new StackPanel { Orientation=Orientation.Horizontal };
-            var btn = Ui.Button(view.Caption, view.IsFolder ? "\uE8B7" : "\uE8A5", () => ActivateView(view), view.Description);
+            var btn = Ui.Button(view.Caption, view.InBatch?"\uE8FD":view.IsFolder ? "\uE8B7" : "\uE8A5", () => ActivateView(view), view.Description);
             if (btn.Content is StackPanel content && content.Children.Last() is TextBlock label)
             {
                 label.MaxWidth = 133;
@@ -189,7 +192,7 @@ public sealed partial class MainWindow : Window
         if (changed.Count==0) return;
         args.Cancel=true;
         var names=string.Join("\n",changed.Take(5).Select(v=>v.Caption));
-        if (await AskAsync("关闭 FluentDiff？",$"{changed.Count} 个比较中还有未保存的编辑或未执行的同步选择。关闭将放弃这些更改。\n\n{names}","放弃更改")==ContentDialogResult.Primary)
+        if (await AskAsync("关闭 FluentDiff？",$"{changed.Count} 个比较中还有未保存的编辑、批量任务或同步选择。关闭将放弃这些更改。\n\n{names}","放弃更改")==ContentDialogResult.Primary)
         {
             _allowClose=true;
             Close();
@@ -220,9 +223,9 @@ public sealed partial class MainWindow : Window
         {
             if (settings) await A.ShowAsync(Root.XamlRoot);
             else await new ContentDialog {
-                XamlRoot=Root.XamlRoot, RequestedTheme=A.Theme, Title="FluentDiff  0.8.0",
+                XamlRoot=Root.XamlRoot, RequestedTheme=A.Theme, Title="FluentDiff  0.9.0",
                 Content=new TextBlock { TextWrapping=TextWrapping.Wrap, LineHeight=27, Text=
-                  "拖入两个文件或目录开始比较。ZIP、表格和 JSON / XML 自动识别。三方比较可拖入三个文件，核对基准、本地和传入版本。F7 / F8 定位冲突，全部解决后按 Ctrl+S 保存。\n\nCtrl+O　会话管理　　　Ctrl+Alt+S　保存会话\nCtrl+R　比较规则　　　首页可启用资源管理器右键菜单\nCtrl+N　新建比较　　　Ctrl+W　关闭当前比较\nCtrl+Tab　切换比较　　Ctrl+,　个性化\nEnter　打开选中项　　 Esc　返回或关闭查找\nF7 / F8　上一处 / 下一处差异（也可用 Alt+↑ / ↓）\nAlt+Home / End　第一处 / 最后一处差异\nCtrl+F　筛选或定位　　F5　重新比较\nCtrl+D　仅看差异　　　Ctrl+Shift+S　交换左右\nAlt+← / →　将当前差异块复制到左侧 / 右侧\nCtrl+Z / Y　撤销 / 重做　　Ctrl+S　保存或同步预览\nCtrl+Enter　比较、应用编辑或核对同步计划\n同步预览中，Alt+← / → 设定方向，F7 / F8 定位冲突。\nCtrl+E　导出报告　　　Ctrl+T　外部工具\nCtrl+0 / 1　适应窗口 / 实际大小\n滚轮缩放图片，拖动平移，点击差异区域定位。\n\n固件偏移使用十六进制。BIN 填基址，HEX 填地址增量。" },
+                  "拖入两个文件或目录开始比较。超过 32 MiB 的普通文件自动分块比较。Ctrl+B 打开批量比较。三方比较可拖入三个文件，核对基准、本地和传入版本。F7 / F8 定位冲突，全部解决后按 Ctrl+S 保存。\n\nCtrl+O　会话管理　　　Ctrl+Alt+S　保存会话\nCtrl+R　比较规则　　　首页可启用资源管理器右键菜单\nCtrl+N　新建比较　　　Ctrl+W　关闭当前比较\nCtrl+Tab　切换比较　　Ctrl+,　个性化\nEnter　打开选中项　　 Esc　返回或关闭查找\nF7 / F8　上一处 / 下一处差异（也可用 Alt+↑ / ↓）\nAlt+Home / End　第一处 / 最后一处差异\nCtrl+F　筛选或定位　　F5　重新比较\nCtrl+D　仅看差异　　　Ctrl+Shift+S　交换左右\nAlt+← / →　将当前差异块复制到左侧 / 右侧\nCtrl+Z / Y　撤销 / 重做　　Ctrl+S　保存或同步预览\nCtrl+Enter　比较、应用编辑或核对同步计划\n同步预览中，Alt+← / → 设定方向，F7 / F8 定位冲突。\nCtrl+E　导出报告　　　Ctrl+T　外部工具\nCtrl+0 / 1　适应窗口 / 实际大小\n滚轮缩放图片，拖动平移，点击差异区域定位。\n\n固件偏移使用十六进制。BIN 填基址，HEX 填地址增量。" },
                 CloseButtonText="知道了" }.ShowAsync();
         }
         catch (Exception ex) { App.Log(ex); }
@@ -237,6 +240,7 @@ public sealed partial class MainWindow : Window
         if (!MergeTool&&ctrl&&e.Key==VirtualKey.O) await ManageSessionsAsync();
         else if (!MergeTool&&ctrl&&alt&&e.Key==VirtualKey.S) await ManageSessionsAsync(true);
         else if (!MergeTool&&ctrl&&e.Key==VirtualKey.R) await _current.EditRulesAsync();
+        else if (!MergeTool&&ctrl&&e.Key==VirtualKey.B) NewTab().OpenBatch();
         else if (ctrl && e.Key==VirtualKey.N) { if(!MergeTool)NewTab(); }
         else if (ctrl && e.Key==VirtualKey.W) CloseView(_current);
         else if (ctrl && e.Key==VirtualKey.Tab) ActivateView(_tabs[(_tabs.IndexOf(_current)+(shift?_tabs.Count-1:1))%_tabs.Count]);

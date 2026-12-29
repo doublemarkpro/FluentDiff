@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/FluentDiff.Core/FluentDiff.Core.csproj" />
     <Project Path="src/FluentDiff.Engineering/FluentDiff.Engineering.csproj" />
+    <Project Path="src/FluentDiff.Cli/FluentDiff.Cli.csproj" />
     <Project Path="src/FluentDiff/FluentDiff.csproj" />
   </Folder>
   <Folder Name="/tests/">

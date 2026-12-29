@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Win32;
 
 namespace FluentDiff.Updates;
@@ -17,37 +15,14 @@ internal static class UpdateProcess
     internal static string Root => Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FluentDiff_is1";
 
-    // A handle (not thread-affine mutex ownership) stays live for the lifetime
-    // of each instance. Each installation has its own pair of named objects.
-    // The helper opens the update gate before the old app closes, checks that
-    // no instances remain, and keeps it closed until the next app is ready.
-    private static string Gate(string install, string role)
-    {
-        string name = Path.TrimEndingDirectorySeparator(Path.GetFullPath(install)).ToUpperInvariant();
-        string id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name)));
-        return @$"Global\FluentDiff.{id}.{role}";
-    }
+    internal static InstanceGate? RegisterInstance(string[] command) => RegisterInstance(command, Root);
 
-    internal static Mutex? RegisterInstance(string[] command) => RegisterInstance(command, Root);
-
-    internal static Mutex? RegisterInstance(string[] command, string install)
-    {
-        var handle = new Mutex(false, Gate(install, "Instances"));
-        try
-        {
-            if (!Mutex.TryOpenExisting(Gate(install, "Updating"), out var updating)) return handle;
-            using (updating)
-            using (var restart = RestartSignal(command, install))
-                if (restart != null) return handle;
-            handle.Dispose();
-            return null;
-        }
-        catch { handle.Dispose(); throw; }
-    }
+    internal static InstanceGate? RegisterInstance(string[] command, string install) =>
+        InstanceGate.TryRegister(install, () => RestartSignal(command, install));
 
     internal static Mutex? BeginInstall(string install)
     {
-        var gate = new Mutex(false, Gate(install, "Updating"), out bool created);
+        var gate = new Mutex(false, InstanceGate.Name(install, "Updating"), out bool created);
         if (created) return gate;
         gate.Dispose();
         return null;
@@ -55,27 +30,30 @@ internal static class UpdateProcess
 
     internal static void RequireIdle(string install)
     {
-        if (!Mutex.TryOpenExisting(Gate(install, "Instances"), out var active)) return;
+        if (!Mutex.TryOpenExisting(InstanceGate.Name(install, "Instances"), out var active)) return;
         active.Dispose();
         throw new InvalidOperationException(OtherInstances);
     }
 
-    internal const string OtherInstances = "请先关闭此目录下的其他 FluentDiff 窗口，再重新检查更新。";
+    internal const string OtherInstances = "请先关闭此目录下的其他 FluentDiff 窗口，等待命令行任务结束，再重新检查更新。";
     internal static bool HasOtherInstances(string install, int owner)
     {
-        string exe = Path.Combine(install, "FluentDiff.exe");
         bool found = false;
-        foreach (var process in Process.GetProcessesByName("FluentDiff"))
+        foreach (string name in new[] { "FluentDiff", "FluentDiff.Cli" })
         {
-            using (process)
+            string exe = Path.Combine(install, name + ".exe");
+            foreach (var process in Process.GetProcessesByName(name))
             {
-                try
+                using (process)
                 {
-                    if (process.Id != owner && string.Equals(process.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase))
-                        found = true;
+                    try
+                    {
+                        if (process.Id != owner && string.Equals(process.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase))
+                            found = true;
+                    }
+                    // The final gate and exclusive file probes remain authoritative.
+                    catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
                 }
-                // The final gate and exclusive file probes remain authoritative.
-                catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
             }
         }
         return found;
@@ -214,7 +192,7 @@ internal static class UpdateProcess
 
         using var ready = EventWaitHandle.OpenExisting(EventName(id, "ready"));
         // Keep Setup and Uninstall out while replacing the main process.
-        using var running = new Mutex(false, @"Local\FluentDiff.06B7D21A.Running");
+        using var running = new Mutex(false, InstanceGate.SetupName);
         ready.Set();
         if (!owner.WaitForExit(120000)) return;
         try

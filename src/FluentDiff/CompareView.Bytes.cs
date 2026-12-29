@@ -131,11 +131,19 @@ public sealed partial class CompareView
     Grid ByteLine(int index)
     {
         bool header=index<0;
-        uint start=header?0:_byteRows!.AddressAt(index);
+        var page=_largePage;
+        long offset=header?0:page!=null?page.Offset+index*_bytesPerLine:_byteRows!.AddressAt(index);
         var grid=Columns(0,0);
         if(!header)grid.Height=A.RowHeight-2;
         else grid.Padding=new(3,0,0,0);
         var data=_bytes!;
+        byte? At(int i,bool second)
+        {
+            if(page==null)return data.ByteAt((uint)(offset+i),second);
+            var values=second?page.Right:page.Left;
+            int position=index*_bytesPerLine+i;
+            return position<values.Length?values[position]:null;
+        }
         int width=_bytesPerLine;
         var left=new string[width];var right=new string[width];
         static string Hex(byte? b)=>b?.ToString("X2")??"--";
@@ -144,17 +152,17 @@ public sealed partial class CompareView
             if(header)left[i]=right[i]=i.ToString("X2");
             else
             {
-                uint pos=start+(uint)i;
-                left[i]=Hex(data.ByteAt(pos));right[i]=Hex(data.ByteAt(pos,true));
+                left[i]=Hex(At(i,false));right[i]=Hex(At(i,true));
             }
         }
         Span<char> chars=stackalloc char[16];
         for(int col=0;col<2;col++)
         {
             bool first=col==0;
-            var half=grid.At(_ascii?Columns(90,0,116):Columns(_widthMode==0?83:90,0),col);
+            double gutter=page!=null&&LargeLength>uint.MaxValue?(_widthMode==0?120:132):_widthMode==0?83:90;
+            var half=grid.At(_ascii?Columns(gutter,0,116):Columns(gutter,0),col);
             if(!first){half.BorderThickness=new(1,0,0,0);half.BorderBrush=A.Border;}
-            var address=half.At(Label(header?(_mode==FileModeChoice.Firmware?"地址":"偏移"):start.ToString("X8"),13,A.Detail),0);
+            var address=half.At(Label(header?(_mode==FileModeChoice.Firmware?"地址":"偏移"):offset.ToString("X8"),13,A.Detail),0);
             address.Margin=new(_widthMode==0?9:15,0,0,0);if(!header)address.FontFamily=_mono;
             var text=half.At(Label(string.Join(" ",first?left:right),_widthMode==0?13:14,header?A.Detail:A.Text),1);
             text.FontFamily=_mono;
@@ -164,7 +172,7 @@ public sealed partial class CompareView
                 if(!header)
                 {
                     for(int i=0;i<width;i++)
-                        chars[i]=data.ByteAt(start+(uint)i,!first) switch
+                        chars[i]=At(i,!first) switch
                         {
                             null=>' ', >=32 and <=126 and byte value=>(char)value, _=>'·'
                         };
@@ -185,7 +193,13 @@ public sealed partial class CompareView
             }
         }
         if(!header)grid.Tapped+=(_,_)=>{
+            if(page!=null)
+            {
+                if(_largePage==page&&!Working)SelectLargeLine(index,offset);
+                return;
+            }
             if(_bytes!=data)return;
+            var start=(uint)offset;
             int next=data.FindRange(start);
             var r=next<data.RangeCount?data.RangeAt(next):default;
             if(next<data.RangeCount&&(long)r.Start<(long)start+width)SelectByte(Math.Max(start,r.Start),false);

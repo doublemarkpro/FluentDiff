@@ -126,6 +126,9 @@ internal static class PackageInstallerTests
         void Apply(Func<bool> callback) => PackageInstaller.Apply(package, test.Install, stage, test.WorkFile(Path.GetRandomFileName()), callback);
         using (File.OpenRead(test.At(app.Name)))
             Throws<IOException>(() => Apply(() => true));
+        var cli = test.Put("FluentDiff.Cli.exe", "old console entry point");
+        using (File.OpenRead(test.At(cli.Name)))
+            Throws<IOException>(() => Apply(() => true));
         Check(test.Read(app) == "old" && !File.Exists(test.At(added.Name)), "An in-use application was modified");
         Throws<IOException>(() => Apply(() => false));
         Check(test.Read(app) == "old" && !File.Exists(test.At(added.Name)), "Failed launch left modified samples");
@@ -143,20 +146,30 @@ internal static class PackageInstallerTests
         using var first = UpdateProcess.RegisterInstance([], root);
         using var second = UpdateProcess.RegisterInstance([], root);
         Check(first != null && second != null, "Multiple application instances must be allowed");
+        using var cli = InstanceGate.TryRegister(root.ToUpperInvariant() + Path.DirectorySeparatorChar);
+        Check(cli != null, "A console job should be able to run beside the GUI");
         using var installing = UpdateProcess.BeginInstall(root);
         Check(installing != null && UpdateProcess.BeginInstall(root) == null, "Concurrent installer allowed");
         first!.Dispose();
         Throws<InvalidOperationException>(() => UpdateProcess.RequireIdle(root));
         Check(UpdateProcess.RegisterInstance([], root) == null, "New application started while an update was applying");
+        Check(InstanceGate.TryRegister(root) == null, "A CLI job started while an update was applying");
         Check(UpdateProcess.RegisterInstance(["app", "--update-started", ".fluentdiff-update-" + Guid.NewGuid().ToString("N"), "0"], root) == null,
             "Unrecognized restart bypassed the active installer");
         using var independent = UpdateProcess.RegisterInstance([], Path.Combine(root, "other"));
         Check(independent != null, "An unrelated installation was blocked");
         second!.Dispose();
+        Throws<InvalidOperationException>(() => UpdateProcess.RequireIdle(root));
+        cli!.Dispose();
         UpdateProcess.RequireIdle(root);
         installing!.Dispose();
         using var next = UpdateProcess.RegisterInstance([], root);
         Check(next != null, "An application could not start after the update gate closed");
+        using var nextCli = InstanceGate.TryRegister(root);
+        Check(nextCli != null, "A CLI job could not start after update");
+        Check(Mutex.TryOpenExisting(@"Local\FluentDiff.06B7D21A.Running", out var setup),
+            "The installer cannot see active processes");
+        setup?.Dispose();
         Console.WriteLine("PASS UpdateInstanceGate");
     }
 

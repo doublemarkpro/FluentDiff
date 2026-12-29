@@ -31,6 +31,10 @@ public static class TextComparer
 {
     public const int MaxFileBytes = 32 * 1024 * 1024;
     public const int MaxLines = 500_000;
+    public static bool ExceededLineLimit(InvalidDataException error) => error.Data.Contains("FluentDiff.LineLimit");
+
+    static InvalidDataException LineLimit(string side) =>
+        new($"{side}侧文本超过 50 万行的预览上限。") { Data = { ["FluentDiff.LineLimit"] = MaxLines } };
 
     public static TextComparison Compare(string left, string right, TextOptions? options = null,
         CancellationToken token = default)
@@ -105,13 +109,17 @@ public static class TextComparer
 
     private static Document Split(string source, string side, TextKeys keys, CancellationToken token)
     {
+        // Dense logs can hit the line cap even when the decoder easily fits.
+        // Reject early before allocating hundreds of thousands of strings and keys.
+        if (source.Length > MaxLines && (source.AsSpan().Count('\n') > MaxLines ||
+            source.AsSpan().Count('\r') > MaxLines)) throw LineLimit(side);
         var lines = new List<Line>();
         string summary = "";
         bool hasLongLines = false;
         for (int start = 0; start < source.Length;)
         {
             if ((lines.Count & 1023) == 0) token.ThrowIfCancellationRequested();
-            if (lines.Count == MaxLines) throw new InvalidDataException($"{side}侧文本超过 50 万行的预览上限。");
+            if (lines.Count == MaxLines) throw LineLimit(side);
             int length = source.AsSpan(start).IndexOfAny('\r', '\n');
             if (length < 0) length = source.Length - start;
             int end = start + length;

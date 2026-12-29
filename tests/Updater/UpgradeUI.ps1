@@ -1,8 +1,8 @@
 ﻿#requires -Version 5.1
 <#
-powershell.exe -NoProfile -File .\tests\Updater\UpgradeUI.ps1 -Archive .\artifacts\release-0.7.0\FluentDiff-lite-x64.zip -ReleaseDirectory .\artifacts\release-0.8.0
-Repeat with FluentDiff-win-x64.zip. GitHub's latest release must be v0.8.0.
-Keep the signed v0.7.0 updates.json and updates.sig next to the source ZIP.
+powershell.exe -NoProfile -File .\tests\Updater\UpgradeUI.ps1 -Archive .\artifacts\release-0.8.0\FluentDiff-lite-x64.zip -ReleaseDirectory .\artifacts\release-0.9.0
+Repeat with FluentDiff-win-x64.zip. GitHub's latest release must be v0.9.0.
+Keep the signed v0.8.0 updates.json and updates.sig next to the source ZIP.
 -Offline validates the old ZIP, isolated fixture and observer without launching an app.
 With -Offline -ReleaseDirectory it also validates published delta metadata and archive.
 #>
@@ -23,7 +23,7 @@ function Read-FluentDiffManifest {
     $bytes = [IO.File]::ReadAllBytes((Join-Path $Directory 'updates.json'))
     $signature = [IO.File]::ReadAllBytes((Join-Path $Directory 'updates.sig'))
     if (!$bytes.Length -or $bytes.Length -gt 2MB -or $signature.Length -ne 64) { throw "Invalid manifest size: $Directory" }
-    # Pinned v0.7.0 SubjectPublicKeyInfo. Windows PowerShell uses CNG's ECS1
+    # Pinned v0.8.0 SubjectPublicKeyInfo. Windows PowerShell uses CNG's ECS1
     # public blob format (P-256 header followed by the two 32-byte coordinates).
     $spki = [Convert]::FromBase64String('MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUioAaucpzF9devB6nha9yvZle6zSvVCOGLYQ9P86EgGBai2bqztMnLXJb/Rf//91K9i1JQneucrjQW8k42exrw==')
     [byte[]]$blob = @(69,67,83,49,32,0,0,0) + $spki[27..90]
@@ -32,7 +32,7 @@ function Read-FluentDiffManifest {
         $verifier = [Security.Cryptography.ECDsaCng]::new($key)
         try {
             $verifier.HashAlgorithm = [Security.Cryptography.CngAlgorithm]::Sha256
-            if (!$verifier.VerifyData($bytes, $signature)) { throw "Signature rejected by the v0.7.0 public key: $Directory" }
+            if (!$verifier.VerifyData($bytes, $signature)) { throw "Signature rejected by the v0.8.0 public key: $Directory" }
         }
         finally { $verifier.Dispose() }
     }
@@ -93,12 +93,12 @@ function Assert-FluentDiffInstallation {
 }
 
 $zip = Get-Item -LiteralPath $Archive
-if ($zip.PSIsContainer -or $zip.Extension -ine '.zip') { throw 'Provide one original v0.7.0 ZIP.' }
-$before = Read-FluentDiffManifest $zip.DirectoryName '0.7.0'
+if ($zip.PSIsContainer -or $zip.Extension -ine '.zip') { throw 'Provide one original v0.8.0 ZIP.' }
+$before = Read-FluentDiffManifest $zip.DirectoryName '0.8.0'
 $hash = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash
 $old = @($before.packages | Where-Object { $_.full.sha256 -ieq $hash -and $_.full.size -eq $zip.Length })
 if ($old.Count -ne 1 -or $old[0].id -cnotin 'FluentDiff-lite-x64','FluentDiff-win-x64') {
-    throw 'Archive is not an authenticated v0.7.0 release package.'
+    throw 'Archive is not an authenticated v0.8.0 release package.'
 }
 $old = $old[0]
 $edition = $old.id
@@ -106,16 +106,16 @@ $originals = @{}
 foreach ($entry in $old.files) { $originals.Add($entry.name, $entry) }
 $editedSample = 'Samples/Sensor_v1.8/Core/main.c'
 if (!$Offline -or $ReleaseDirectory) {
-    if (!$ReleaseDirectory) { $ReleaseDirectory = Join-Path $PSScriptRoot '..\..\artifacts\release-0.8.0' }
+    if (!$ReleaseDirectory) { $ReleaseDirectory = Join-Path $PSScriptRoot '..\..\artifacts\release-0.9.0' }
     $releaseDir = (Get-Item -LiteralPath $ReleaseDirectory).FullName
-    $after = Read-FluentDiffManifest $releaseDir '0.8.0'
+    $after = Read-FluentDiffManifest $releaseDir '0.9.0'
     $next = @($after.packages | Where-Object { $_.id -ceq $edition })
-    if ($next.Count -ne 1 -or !$next[0].delta) { throw "No v0.8.0 delta for $edition." }
+    if ($next.Count -ne 1 -or !$next[0].delta) { throw "No v0.9.0 delta for $edition." }
     $next = $next[0]
     $patch = $next.delta
-    if ($patch.from -cne '0.7.0' -or $patch.name -cne "$edition-from-0.7.0.zip" -or
+    if ($patch.from -cne '0.8.0' -or $patch.name -cne "$edition-from-0.8.0.zip" -or
         $next.full.name -cne "$edition.zip" -or $patch.size -le 0 -or $patch.size -ge $next.full.size) {
-        throw 'The v0.7.0 client cannot select this delta.'
+        throw 'The v0.8.0 client cannot select this delta.'
     }
     $deltaPath = Join-Path $releaseDir $patch.name
     Assert-FluentDiffHash $deltaPath $patch
@@ -148,7 +148,7 @@ try {
 }
 finally { $locked.Dispose() }
 $file = Get-Item -LiteralPath (Join-Path $install 'FluentDiff.exe')
-Assert-FluentDiffVersion $file.FullName '0.7.0'
+Assert-FluentDiffVersion $file.FullName '0.8.0'
 Assert-FluentDiffInstallation $old
 $personal = @{}
 $marker = [Guid]::NewGuid().ToString('N')
@@ -340,7 +340,7 @@ function Invoke-FluentDiffUpdateAction {
 function Assert-FluentDiffTrace {
     param([string[]] $Evidence, [string] $Work)
     if ($Evidence -match '^ERROR ') { throw "Incomplete filesystem trace: $Evidence" }
-    foreach ($path in "$Work/$edition-from-0.7.0.zip","$Work/delta","$Work/delta/FluentDiff.exe") {
+    foreach ($path in "$Work/$edition-from-0.8.0.zip","$Work/delta","$Work/delta/FluentDiff.exe") {
         if ($Evidence -cnotcontains $path) { throw "Missing delta evidence: $path" }
     }
     if ($Evidence -match '/full($|/)' -or $Evidence -match ('/' + [regex]::Escape("$edition.zip") + '$')) {
@@ -359,7 +359,7 @@ if ($Offline) {
         $id = '.fluentdiff-update-' + $marker
         $dir = Join-Path $root $id
         [void][IO.Directory]::CreateDirectory($dir)
-        [IO.File]::WriteAllText((Join-Path $dir "$edition-from-0.7.0.zip"), '')
+        [IO.File]::WriteAllText((Join-Path $dir "$edition-from-0.8.0.zip"), '')
         [void][IO.Directory]::CreateDirectory((Join-Path $dir 'delta'))
         [IO.File]::WriteAllText((Join-Path $dir 'delta\FluentDiff.exe'), '')
         Start-Sleep -Milliseconds 400
@@ -451,7 +451,7 @@ try {
     $result = (Wait-FluentDiffUpdateControl -Id 'Headline' -Pattern '^(已是最新版本|发现新版本|更新未完成)$').Current.Name
     $detail = (Wait-FluentDiffUpdateControl -Id 'Detail' -Pattern '\S').Current.Name
     Save-FluentDiffUpdateWindow '41-available'
-    if ($result -ne '发现新版本' -or $detail -notmatch '^v0\.7\.0\s+→\s+v0\.8\.0$') { throw "Unexpected check: $result $detail" }
+    if ($result -ne '发现新版本' -or $detail -notmatch '^v0\.8\.0\s+→\s+v0\.9\.0$') { throw "Unexpected check: $result $detail" }
     $badge = (Wait-FluentDiffUpdateControl -Id 'Package' -Pattern '\S').Current.Name
     if (($badge.Replace(',','.') -replace '\s+', ' ') -cne ('增量包 ' + $sizeText.Replace(',','.'))) {
         throw "Expected delta badge $sizeText, found $badge."
@@ -470,7 +470,7 @@ try {
     $outcome = (Wait-FluentDiffUpdateControl -Id 'Headline' -Pattern '^(更新完成|更新未完成)$').Current.Name
     $message = (Wait-FluentDiffUpdateControl -Id 'Detail' -Pattern '\S').Current.Name
     Save-FluentDiffUpdateWindow '45-result'
-    if ($restart.Flag -ne '--update-started' -or $outcome -ne '更新完成' -or $message -notmatch 'v0\.8\.0(?![.\d])') {
+    if ($restart.Flag -ne '--update-started' -or $outcome -ne '更新完成' -or $message -notmatch 'v0\.9\.0(?![.\d])') {
         throw "Restart did not confirm the upgrade: $outcome $message"
     }
     Invoke-FluentDiffUpdateAction '完成' 'Action'
@@ -479,12 +479,12 @@ try {
         if ($timer.Elapsed.TotalSeconds -gt 80) { throw 'An update workspace or retained backup survived successful startup.' }
         Start-Sleep -Milliseconds 250
     }
-    Assert-FluentDiffVersion $file.FullName '0.8.0'
+    Assert-FluentDiffVersion $file.FullName '0.9.0'
     Assert-FluentDiffInstallation $next -AfterUpdate
     Assert-FluentDiffTrace $watch.Evidence $restart.Work
     [void](Wait-FluentDiffUpdateControl -Name '检查更新' -Button)
     Save-FluentDiffUpdateWindow '46-updated'
-    Write-Host "PASS $edition 0.7.0 -> 0.8.0 via $($patch.name); verified restart, payload, personal files and cleanup."
+    Write-Host "PASS $edition 0.8.0 -> 0.9.0 via $($patch.name); verified restart, payload, personal files and cleanup."
 }
 finally {
     try {

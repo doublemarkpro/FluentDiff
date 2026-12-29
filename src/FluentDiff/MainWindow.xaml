@@ -8,7 +8,7 @@
     <TextBlock Text="FluentDiff" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
    </StackPanel>
    <Button Grid.Column="1" x:Name="NewButton" Click="NewClicked" AutomationProperties.Name="新建比较" ToolTipService.ToolTip="新建比较 (Ctrl+N)" Style="{StaticResource SubtleButtonStyle}" Height="31" Padding="8,0">
-    <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE710;" FontSize="14"/><TextBlock Text="新建比较" FontSize="13"/></StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><FontIcon Glyph="&#xE710;" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="新建比较" FontSize="13" VerticalAlignment="Center"/></StackPanel>
    </Button>
    <ScrollViewer x:Name="TabScroller" Grid.Column="2" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled"
       HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" IsTabStop="False">
@@ -16,7 +16,7 @@
    </ScrollViewer>
    <Grid Grid.Column="3" Background="Transparent" x:Name="DragArea"/>
    <Button x:Name="SessionButton" Grid.Column="4" ToolTipService.ToolTip="比较会话 (Ctrl+O) · 保存会话 (Ctrl+Alt+S)" AutomationProperties.Name="比较会话" Style="{StaticResource SubtleButtonStyle}" Height="31" Padding="8,0">
-    <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE81C;" FontSize="15"/><TextBlock x:Name="SessionLabel" Text="会话" FontSize="13"/></StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><FontIcon Glyph="&#xE81C;" FontSize="15" VerticalAlignment="Center"/><TextBlock x:Name="SessionLabel" Text="会话" FontSize="13" VerticalAlignment="Center"/></StackPanel>
    </Button>
    <Button x:Name="Help" Grid.Column="5" ToolTipService.ToolTip="帮助 (F1)" AutomationProperties.Name="快捷键" Style="{StaticResource SubtleButtonStyle}" Height="31" Width="38" Padding="0">
     <FontIcon Glyph="&#xE897;" FontSize="16"/>

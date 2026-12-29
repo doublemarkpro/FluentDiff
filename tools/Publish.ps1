@@ -3,7 +3,7 @@
 .SYNOPSIS
 生成一个安装程序、轻量版和便携版更新包、文件级差分包、签名更新清单和本地 SHA256SUMS.txt。只生成本地文件，不上传。
 .EXAMPLE
-pwsh -File tools/Publish.ps1 -Version 0.8.0 -OutputDirectory artifacts/release-0.8.0 -SigningKeyPath $env:FLUENTDIFF_KEY -PreviousVersion 0.7.0 -PreviousDirectory artifacts/release-0.7.0
+pwsh -File tools/Publish.ps1 -Version 0.9.0 -OutputDirectory artifacts/release-0.9.0 -SigningKeyPath $env:FLUENTDIFF_KEY -PreviousVersion 0.8.0 -PreviousDirectory artifacts/release-0.8.0
 .DESCRIPTION
 密钥须为仓库外的 ECDSA P-256 PKCS#8 PEM，公钥须与 ReleaseKey.cs 一致。
 默认在常用安装目录查找 Inno Setup 7 或 6。可用 -IsccPath 指定 ISCC.exe，或用 -SkipSetup 跳过安装包。
@@ -318,9 +318,14 @@ try {
             "-p:WindowsAppSDKSelfContained=$selfContained", "-p:Version=$Version", '-p:DebugType=None',
             '-p:DebugSymbols=false', '-p:CopyOutputSymbolsToPublishDirectory=false', "-p:PathMap=$root=/_/src",
             '-o', $folder, '--nologo')
+        $cliArguments = $arguments.Clone()
+        $cliArguments[1] = Join-Path $root 'src/FluentDiff.Cli/FluentDiff.Cli.csproj'
+        & dotnet @cliArguments | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "$id 命令行程序发布失败。" }
         & dotnet @arguments | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "$id 发布失败，退出码 $LASTEXITCODE。" }
         foreach ($required in 'FluentDiff.exe', 'FluentDiff.dll', 'FluentDiff.pri', 'App.xbf', 'MainWindow.xbf', 'CompareView.xbf',
+                              'FluentDiff.Cli.exe', 'FluentDiff.Cli.dll', 'FluentDiff.Cli.runtimeconfig.json', 'FluentDiff.Cli.deps.json',
                               'FluentDiff.Core.dll', 'FluentDiff.Engineering.dll', 'FluentDiff.runtimeconfig.json',
                               'FluentDiff.deps.json', 'Assets/FluentDiff.ico', 'Controls/UpdateDialog.xbf', 'Controls/UpdateArt.xbf') {
             if (-not [IO.File]::Exists((Join-Path $folder $required))) { throw "$id 缺少 $required。" }

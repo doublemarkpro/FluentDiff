@@ -6,7 +6,7 @@ namespace FluentDiff;
 
 public sealed partial class CompareView
 {
-    bool HasReport=>IsFolder?_folders!=null:_page==Page.File&&(_comparison!=null||_maps!=null||_bytes!=null||_pixels!=null||_document!=null);
+    bool HasReport=>IsFolder?_folders!=null:_page==Page.File&&(_comparison!=null||_maps!=null||_bytes!=null||_pixels!=null||_document!=null||_large!=null);
     void SetupReports()
     {
         var flyout=new Flyout();
@@ -21,6 +21,11 @@ public sealed partial class CompareView
                 scope.Content="仅导出当前列表中的项目";
                 scope.IsChecked=_pathFilter!=null;
                 description=(_pathFilter==null?"默认导出完整目录结果。":"已启用路径过滤，取消勾选将导出完整目录。")+"仅列相对路径、大小和状态，排除已识别的敏感项。";
+            }
+            else if(_large!=null)
+            {
+                scope.Visibility=Visibility.Collapsed;
+                description="导出完整字节统计与前 100,000 个差异区间的偏移和长度。报告不含文件内容。";
             }
             else if(_document!=null)
             {
@@ -105,6 +110,7 @@ public sealed partial class CompareView
             var rows=option?_visible.ToArray():scan.Rows;
             return new(()=>ComparisonReports.Folder(left,right,rows,scan.Cancelled,option),files,folders);
         }
+        if(_large is {} stream)return new(()=>LargeReport(left,right,stream),files,folders);
         if(_document is {} document)
         {
             if(Search.Text!=_documentQuery){_debounce.Stop();FilterDocument();}

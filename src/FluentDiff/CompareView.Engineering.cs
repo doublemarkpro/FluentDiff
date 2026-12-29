@@ -6,7 +6,7 @@ namespace FluentDiff;
 
 public sealed partial class CompareView
 {
-    enum FileModeChoice { Text, Binary, Firmware, Map, Image, Archive, Table, Json, Xml }
+    enum FileModeChoice { Text, Binary, Large, Firmware, Map, Image, Archive, Table, Json, Xml }
     FileModeChoice _mode;
     bool _autoMode=true;
     bool InEngineering=>_page==Page.File&&_mode is not (FileModeChoice.Text or FileModeChoice.Image);
@@ -14,7 +14,7 @@ public sealed partial class CompareView
     int _engineeringStart;
     static string ModeName(FileModeChoice mode)=>mode switch
     {
-        FileModeChoice.Text=>"文本", FileModeChoice.Binary=>"二进制",
+        FileModeChoice.Text=>"文本", FileModeChoice.Binary=>"二进制", FileModeChoice.Large=>"大文件",
         FileModeChoice.Firmware=>"固件地址", FileModeChoice.Image=>"图片", FileModeChoice.Archive=>"压缩包",
         FileModeChoice.Table=>"表格", FileModeChoice.Json=>"JSON 结构", FileModeChoice.Xml=>"XML 结构", _=>"MAP 分析"
     };
@@ -51,7 +51,7 @@ public sealed partial class CompareView
             var item=new MenuFlyoutItem{Text=ModeName(mode)};
             item.Click+=(_,_)=>{
                 if(_work!=null||BlockReplacement())return;
-                _autoMode=false;_mode=mode;_only=false;ResetDocumentOptions();
+                _autoMode=false;_mode=mode;_only=false;ResetDocumentOptions();ResetLargeOptions();
                 ShowComparison();
             };
             menu.Items.Add(item);
@@ -63,12 +63,14 @@ public sealed partial class CompareView
     {
         _autoMode=true;_mode=FileModeChoice.Text;_leftBase=_rightBase=0;_group=MapGroup.Functions;
         ResetDocumentOptions();
+        ResetLargeOptions();
         ClearImages(reset:true);
         ClearEngineeringResult();
     }
     void ClearEngineeringResult()
     {
         EngineeringRows.ItemsSource=null;
+        _large=null;_largePage=null;_largeExcerpt=null;_excerptDiff=null;
         _document=null;_documentRows=[];_documentGroups=[];
         _bytes=null;_byteRows=null;_rangeIndex=-1;_cursor=null;
         _maps=null;_allDeltas=[];_deltas=[];_changeIndices=[];_resultIndex=-1;_engineeringStart=0;
@@ -83,7 +85,9 @@ public sealed partial class CompareView
         string left=_left!,right=_right!;
         try
         {
-            if(DocumentMode)
+            if(_mode==FileModeChoice.Large)
+                await LoadLarge(left,right,token);
+            else if(DocumentMode)
                 await LoadDocument(left,right,token);
             else if(_mode==FileModeChoice.Map)
                 await LoadMaps(left,right,token);
@@ -94,13 +98,14 @@ public sealed partial class CompareView
         }
         finally
         {
-            if(_work?.Token==token&&_bytes==null&&_maps==null&&_document==null)
+            if(_work?.Token==token&&_bytes==null&&_maps==null&&_document==null&&_large==null)
                 EngineeringEmpty.Text="未获得比较结果，可切换比较方式或按 F5 重试";
         }
     }
     void EngineeringActions()
     {
         Actions.Children.Add(Ui.Button(_fromFolder?"返回目录":"返回","\uE72B",Back));
+        if(_mode==FileModeChoice.Large){LargeActions();return;}
         bool map=_mode==FileModeChoice.Map;
         if(map)
         {
@@ -145,14 +150,16 @@ public sealed partial class CompareView
         EngineeringFooter.BorderBrush=EngineeringHeader.BorderBrush=A.Border;
         if(!InEngineering)return;
         FileActions();
-        if(_document!=null)RenderDocument();
+        if(_large!=null)RenderLarge();
+        else if(_document!=null)RenderDocument();
         else if(_maps!=null)RenderMaps();
         else if(_bytes!=null)RenderBytes();
     }
     void ResizeEngineering()
     {
         if(!InEngineering)return;
-        if(_document!=null)RenderDocument();
+        if(_large!=null)RenderLarge();
+        else if(_document!=null)RenderDocument();
         else if(_bytes!=null&&_bytesPerLine!=DesiredWidth)ReindexBytes(_only);
         else if(_bytes!=null)RenderBytes();
         else if(_maps!=null)RenderMaps();
@@ -160,26 +167,31 @@ public sealed partial class CompareView
     void ToggleEngineeringOnly()
     {
         if(_work!=null)return;
+        if(_large!=null){ChangeLargeView(_largeCursor,!_only,_largeText);return;}
         if(_document!=null){_only=!_only;FileActions();FilterDocument();return;}
         if(_bytes!=null)ReindexBytes(!_only);
         else if(_maps!=null){_only=!_only;FileActions();FilterMap();}
     }
     void StepEngineering(int dir)
     {
-        if(_bytes!=null)StepBytes(dir);
+        if(_large!=null)StepLarge(dir);
+        else if(_bytes!=null)StepBytes(dir);
         else if(_maps!=null||_document!=null)StepResult(dir);
     }
     void SearchEngineering()
     {
-        if(_bytes!=null)GoToAddress();
+        if(_large!=null)FindLargeOffset();
+        else if(_bytes!=null)GoToAddress();
         else if(_document!=null){_debounce.Stop();FilterDocument();}
         else if(_maps!=null){_debounce.Stop();FilterMap();}
     }
-    int EngineeringCount=>_document!=null?_documentRows.Length:_byteRows?.Count??_deltas.Length;
+    int EngineeringCount=>_large!=null?LargeCount:_document!=null?_documentRows.Length:_byteRows?.Count??_deltas.Length;
     void TurnEngineeringPage(int direction)
     {
+        if(_large!=null&&!_only){TurnLargePage(direction);return;}
         int next=_engineeringStart+PageSize*direction;
         if(next<0||next>=EngineeringCount)return;
+        if(_large!=null){ChangeLargeView(_large.Ranges[next].Offset,true,_largeText);return;}
         if(_document!=null){_resultIndex=next;UpdateDocumentDetail();}
         FillEngineeringPage(next,true);
     }
@@ -223,7 +235,7 @@ public sealed partial class CompareView
         if(sender is not Grid host)return;
         host.Children.Clear();
         if(args.NewValue is not int index||index<0||index>=EngineeringCount)return;
-        Grid row=_document!=null?DocumentLine(index):_bytes!=null?ByteLine(index):MapLine(index);
+        Grid row=_large!=null?LargeLine(index):_document!=null?DocumentLine(index):_bytes!=null?ByteLine(index):MapLine(index);
         row.Name="EngineeringRow";
         HighlightRow(row,index);
         row.PointerEntered+=(_,_)=>row.Background=A.Hover;

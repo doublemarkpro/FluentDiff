@@ -87,9 +87,11 @@ public sealed partial class CompareView
         {
             _ascii=ascii;
             if(_widthMode==mode&&_bytes!=null)RenderBytes();
+            if(_widthMode==mode&&_large!=null)RenderLarge();
         }
         if(_widthMode==mode)return;
         _widthMode=mode;
+        if(InBatch)RenderBatch();
         RefreshRulesButton();
         foreach(var button in CopyActions.Children.OfType<Button>())
             if(button.Content is StackPanel panel&&panel.Children.Last() is TextBlock title)

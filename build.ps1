@@ -31,10 +31,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'FluentDiff tests failed.' }
 
     # A fresh publish directory keeps stale files out of the portable ZIP.
+    dotnet publish .\src\FluentDiff.Cli\FluentDiff.Cli.csproj -c Release -r win-x64 --self-contained false --no-build --no-restore -o $stage @flags
+    if ($LASTEXITCODE -ne 0) { throw 'CLI publish failed.' }
     dotnet publish $project -c Release -r win-x64 --self-contained false --no-build --no-restore -o $stage @flags
     if ($LASTEXITCODE -ne 0) { throw 'WinUI publish failed.' }
 
     $required = @('FluentDiff.exe', 'FluentDiff.dll', 'FluentDiff.Core.dll', 'FluentDiff.Engineering.dll', 'FluentDiff.deps.json',
+        'FluentDiff.Cli.exe', 'FluentDiff.Cli.dll', 'FluentDiff.Cli.runtimeconfig.json', 'FluentDiff.Cli.deps.json',
         'FluentDiff.runtimeconfig.json', 'FluentDiff.pri', 'App.xbf', 'MainWindow.xbf', 'CompareView.xbf',
         'Assets\Logo.png', 'Assets\FluentDiff.ico', 'Samples\Images\Board-A.png', 'Samples\Images\Board-B.png')
     foreach ($ver in 'v1.8','v1.9') {

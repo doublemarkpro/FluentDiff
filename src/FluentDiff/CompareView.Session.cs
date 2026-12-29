@@ -7,7 +7,7 @@ public sealed partial class CompareView
     internal bool EmptyStart=>_page==Page.Home&&!Working&&LeftPath.Text.Length==0&&RightPath.Text.Length==0;
     internal CompareTab? SnapshotTab()
     {
-        if(_paste||IsSaving||_window.MergeTool||_staged||_page is Page.Home or Page.Input)return null;
+        if(_paste||IsSaving||_window.MergeTool||_staged||_page is Page.Home or Page.Input or Page.Batch)return null;
         if(InThree)
         {
             if(_three==null)return null;
@@ -23,6 +23,8 @@ public sealed partial class CompareView
                 Selected:(Entries.SelectedItem as FolderRow)?.RelativePath);
         }
         if(_left==null||_right==null||_sampleCopies==Path.GetDirectoryName(_left))return null;
+        if(_mode==FileModeChoice.Large)return new("Large",_left,_right,_rules,
+            OnlyChanges:_only,Offset:Math.Max(0,_largeCursor),Excerpt:_largeText);
         if(DocumentMode)return new(_mode.ToString(),_left,_right,_rules,OnlyChanges:_only,
             Search:Search.Text,ByKey:_byKey,Sheet:_sheet,Difference:Math.Max(_resultIndex,0));
         return new(_mode.ToString(),_left,_right,_rules,OnlyChanges:_only,
@@ -46,6 +48,7 @@ public sealed partial class CompareView
             return;
         }
         _mode=Enum.Parse<FileModeChoice>(state.Kind);_autoMode=false;_only=state.OnlyChanges;
+        if(_mode==FileModeChoice.Large){_largeCursor=state.Offset;_largeText=state.Excerpt;}
         if(DocumentMode){_byKey=state.ByKey;_sheet=state.Sheet;_documentQuery=state.Search;}
         _textOptions=_rules.Apply(new(LeftEncoding:state.LeftEncoding,RightEncoding:state.RightEncoding));
         _leftBase=state.LeftAddress;_rightBase=state.RightAddress;

@@ -89,7 +89,7 @@ internal static class PackageInstaller
         VerifyStage(catalog, stage, default);
         // Refuse a running or locked application before the first mutation.
         // The process-level installation gate also stays closed through launch.
-        foreach (string name in new[] { "FluentDiff.exe", "FluentDiff.dll" })
+        foreach (string name in new[] { "FluentDiff.exe", "FluentDiff.dll", "FluentDiff.Cli.exe", "FluentDiff.Cli.dll" })
         {
             string path = Path.Combine(install, name);
             if (!Exists(path, false)) continue;

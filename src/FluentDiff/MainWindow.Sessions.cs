@@ -36,7 +36,7 @@ public sealed partial class MainWindow
     static string TabDescription(CompareTab t)
     {
         string kind=t.Kind switch{"Text"=>"文本","Folders"=>"目录","Three"=>"三方","Image"=>"图片","Binary"=>"二进制","Firmware"=>"地址","Map"=>"MAP",
-            "Table"=>"表格","Archive"=>"压缩包","Json"=>"JSON","Xml"=>"XML",_=>t.Kind};
+            "Table"=>"表格","Archive"=>"压缩包","Json"=>"JSON","Xml"=>"XML","Large"=>"大文件",_=>t.Kind};
         return $"{kind}　{Path.GetFileName(Path.TrimEndingDirectorySeparator(t.Left))}   ↔   {Path.GetFileName(Path.TrimEndingDirectorySeparator(t.Right))}";
     }
     static string Locations(CompareTab t)=>t.Kind=="Git"?t.Left+"\n"+t.Right

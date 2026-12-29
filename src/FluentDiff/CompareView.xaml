@@ -10,7 +10,7 @@
    <Setter Property="FontSize" Value="14"/><Setter Property="CornerRadius" Value="7"/>
    <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Height" Value="42"/>
    <Setter Property="IsSpellCheckEnabled" Value="False"/><Setter Property="IsTextPredictionEnabled" Value="False"/>
-   <Setter Property="Padding" Value="3,10,3,0"/>
+   <Setter Property="Padding" Value="4,11,4,0"/>
    <Setter Property="BorderThickness" Value="0"/>
    <Setter Property="Background" Value="Transparent"/>
   </Style>
@@ -54,27 +54,33 @@
     <TextBlock Text="右" x:Name="RightLabel" VerticalAlignment="Center" Margin="13,0,0,0" FontWeight="SemiBold" IsHitTestVisible="False"/>
     <Button Grid.Column="2" x:Name="PickRight" HorizontalAlignment="Right" Style="{StaticResource Flat}" Margin="0,0,4,0" ToolTipService.ToolTip="选择右侧文件或目录" AutomationProperties.Name="浏览右侧"><FontIcon Glyph="&#xE8B7;" FontSize="16"/></Button>
    </Grid>
-   <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-    <DropDownButton x:Name="ModeButton" Margin="10,0,0,0" FontSize="13" AutomationProperties.Name="比较方式" ToolTipService.ToolTip="切换比较方式"/>
-    <Button x:Name="RuleButton" Margin="7,0,0,0" AutomationProperties.Name="比较规则" ToolTipService.ToolTip="比较规则与路径过滤器 (Ctrl+R)" Padding="10,6">
+   <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
+    <ComboBox x:Name="BatchModePicker" Visibility="Collapsed" AutomationProperties.Name="批量比较方式" FontSize="13" Width="116" Height="34" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+    <Button x:Name="BatchAdd" Visibility="Collapsed" Height="34" AutomationProperties.Name="添加任务" Padding="12,0" VerticalContentAlignment="Center">
+     <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"><FontIcon Glyph="&#xE710;" FontSize="14"/><TextBlock Text="添加任务" FontSize="13" VerticalAlignment="Center"/></StackPanel>
+    </Button>
+    <DropDownButton x:Name="ModeButton" Height="34" VerticalContentAlignment="Center" FontSize="13" AutomationProperties.Name="比较方式" ToolTipService.ToolTip="切换比较方式"/>
+    <Button x:Name="RuleButton" Height="34" AutomationProperties.Name="比较规则" ToolTipService.ToolTip="比较规则与路径过滤器 (Ctrl+R)" Padding="10,0">
      <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE71C;" FontSize="14"/><TextBlock x:Name="RuleCaption" MaxWidth="111" TextTrimming="CharacterEllipsis" Text="比较规则" FontSize="13"/></StackPanel>
     </Button>
-    <Button x:Name="PreviewSync" Margin="6,0,0,0" AutomationProperties.Name="同步预览" ToolTipService.ToolTip="预览当前目录列表的同步操作 (Ctrl+S)" Padding="10,6" Visibility="Collapsed">
+    <Button x:Name="PreviewSync" Height="34" AutomationProperties.Name="同步预览" ToolTipService.ToolTip="预览当前目录列表的同步操作 (Ctrl+S)" Padding="10,0" Visibility="Collapsed">
      <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE895;" FontSize="15"/><TextBlock Text="同步预览" FontSize="13"/></StackPanel>
     </Button>
-    <Button x:Name="ToolsButton" Margin="4,0,0,0" AutomationProperties.Name="外部工具" ToolTipService.ToolTip="外部工具 (Ctrl+T)" Padding="9,6">
+    <Button x:Name="ToolsButton" Height="34" AutomationProperties.Name="外部工具" ToolTipService.ToolTip="外部工具 (Ctrl+T)" Padding="10,0">
      <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE8A7;" FontSize="14"/><TextBlock x:Name="ToolsCaption" Text="外部工具" FontSize="13"/></StackPanel>
     </Button>
-    <Button x:Name="ExportButton" AutomationProperties.Name="导出报告" ToolTipService.ToolTip="导出差异报告 (Ctrl+E)" Padding="10,6">
+    <Button x:Name="ExportButton" Height="34" AutomationProperties.Name="导出报告" ToolTipService.ToolTip="导出差异报告 (Ctrl+E)" Padding="10,0">
      <StackPanel Orientation="Horizontal" Spacing="7"><FontIcon Glyph="&#xE74E;" FontSize="14"/><TextBlock x:Name="ExportCaption" Text="导出报告" FontSize="13"/></StackPanel>
     </Button>
    </StackPanel>
   </Grid>
   <Grid Grid.Row="1" x:Name="CommandBar" ColumnDefinitions="*,Auto" Margin="14,5,14,5" MinHeight="36">
-   <StackPanel Orientation="Horizontal" VerticalAlignment="Center" x:Name="Actions" Spacing="3"/>
+   <ScrollViewer HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" IsTabStop="False">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" x:Name="Actions" Spacing="4"/>
+   </ScrollViewer>
    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
     <CheckBox x:Name="HideBuild" Content="隐藏中间文件" Style="{StaticResource Check}" Visibility="Collapsed"/>
-    <TextBox x:Name="Search" Height="31" MinHeight="0" Width="148" FontSize="13" PlaceholderText="筛选路径" AutomationProperties.Name="查找" Visibility="Collapsed"/>
+    <TextBox x:Name="Search" Height="32" MinHeight="0" Width="148" FontSize="13" VerticalContentAlignment="Center" PlaceholderText="筛选路径" AutomationProperties.Name="查找" Visibility="Collapsed"/>
     <StackPanel Orientation="Horizontal" x:Name="Nav" VerticalAlignment="Center" Spacing="2"/>
    </StackPanel>
   </Grid>
@@ -96,6 +102,26 @@
    <Grid x:Name="Editing" ColumnDefinitions="*,*" ColumnSpacing="10" Padding="12" Visibility="Collapsed">
     <TextBox x:Name="LeftInput" PlaceholderText="粘贴左侧文本" Style="{StaticResource PasteBox}" AutomationProperties.Name="左侧文本"/>
     <TextBox Grid.Column="1" x:Name="RightInput" PlaceholderText="粘贴右侧文本" Style="{StaticResource PasteBox}" AutomationProperties.Name="右侧文本"/>
+   </Grid>
+   <Grid x:Name="BatchPanel" Visibility="Collapsed" RowDefinitions="Auto,36,*,Auto">
+    <Grid x:Name="BatchMetrics" Padding="16,12" ColumnDefinitions="*,*,*,*" ColumnSpacing="10"/>
+    <Grid x:Name="BatchHeader" Grid.Row="1" BorderThickness="0,1"/>
+    <ListView x:Name="BatchRows" Grid.Row="2" SelectionMode="Single" Padding="0" BorderThickness="0"
+              AutomationProperties.Name="批量任务列表" ItemContainerStyle="{StaticResource CompactRow}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+     <ListView.ItemTemplate>
+      <DataTemplate><Grid MinHeight="42" DataContextChanged="OnBatchBind"/></DataTemplate>
+     </ListView.ItemTemplate>
+    </ListView>
+    <StackPanel Grid.Row="2" x:Name="BatchWelcome" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+     <FontIcon Glyph="&#xE8FD;" FontSize="31"/>
+     <TextBlock Text="添加一对文件或目录" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+     <TextBlock Text="拖入两个项目，或导入 JSON 任务清单" FontSize="13" HorizontalAlignment="Center"/>
+     <Button x:Name="BatchExample" Content="使用示例任务" FontSize="13" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+    </StackPanel>
+    <Grid x:Name="BatchFooter" Grid.Row="3" ColumnDefinitions="*,Auto" BorderThickness="0,1,0,0" Padding="16,9">
+     <TextBlock x:Name="BatchDetail" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True"/>
+     <StackPanel x:Name="BatchExtras" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"/>
+    </Grid>
    </Grid>
    <Grid x:Name="DirectoryPanel" Visibility="Collapsed" RowDefinitions="33,*,Auto">
     <Grid x:Name="FolderHeader"/>

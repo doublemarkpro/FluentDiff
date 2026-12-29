@@ -23,6 +23,7 @@ internal static class WorkspaceTests
                 new("Text",L,R,rule,LeftEncoding:TextCodec.Gbk,OnlyChanges:true),
                 new("Image",L,R,rule,Image:"Overlay",Blend:65),new("Git",L,"source/中文.txt",rule),
                 new("Firmware",L,R,rule,LeftAddress:uint.MaxValue),
+                new("Large",L,R,rule,Offset:(long)uint.MaxValue+80,Excerpt:true),
                 new("Table",L,R,rule,OnlyChanges:true,ByKey:true,Sheet:"参数",Difference:5),
                 new("Archive",L,R,rule,Sheet:"Core"),new("Json",L,R,rule,Search:"cfg"),
                 new("Xml",L,R,rule,Search:"@id")],DateTimeOffset.UtcNow);
@@ -47,6 +48,7 @@ internal static class WorkspaceTests
             Check(WorkspaceStore.Import(path).Tabs.SequenceEqual(session.Tabs));
             Reject(()=>store.Save(session with {Active=session.Tabs.Length},true));
             Reject(()=>store.Save(session with {Active=-1},true));
+            Reject(()=>store.Save(session with{Tabs=[first with{Kind="Large",Offset=-1}],Active=0},true));
             Reject(()=>other.Save(session with{Format=2},true));
             Reject(()=>store.Save(session with{Tabs=[first with{Kind="Execute"}],Active=0},true));
             Reject(()=>store.Save(session with{Tabs=[first with{Kind="Git",Right="../escape"}],Active=0},true));

@@ -7,7 +7,7 @@ namespace FluentDiff;
 
 public sealed partial class CompareView : UserControl
 {
-    enum Page { Home, Input, Folders, File, Sync, Three }
+    enum Page { Home, Input, Folders, File, Sync, Three, Batch }
     internal bool Working=>_work!=null;
     readonly MainWindow _window;
     Page _page;
@@ -48,10 +48,11 @@ public sealed partial class CompareView : UserControl
     readonly DispatcherTimer _debounce = new() { Interval=TimeSpan.FromMilliseconds(150) };
     public bool IsFolder => _page==Page.Folders;
     public string Caption => (Dirty||EditingText||ThreeDirty?"●  ":"")+(_page switch {
+        Page.Batch=>"批量比较",
         Page.Three=>(_gitFile==null?"三方":"Git")+" · "+_threeName,
         Page.Home=>"新比较", Page.Input=>"粘贴文本", Page.Folders=>NameOf(_rootL), Page.Sync=>"同步 · "+NameOf(_rootL),
         _=>_paste?_entryTitle??"文本比较":NameOf(_left??_right??"") });
-    public string Description => InThree?string.Join("\n",_threeNames):_paste?"文本比较":LeftPath.Text+"\n"+RightPath.Text;
+    public string Description => InBatch?$"批量比较 · {_jobs.Count} 个任务":InThree?string.Join("\n",_threeNames):_paste?"文本比较":LeftPath.Text+"\n"+RightPath.Text;
     static string NameOf(string path) => Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) is {Length:>0} n?n:path;
 
     public CompareView(MainWindow window)
@@ -77,6 +78,9 @@ public sealed partial class CompareView : UserControl
         Quick.Children.Add(Ui.Button("选择文件夹","\uE8B7",()=>Pick(true,true,true)));
         Quick.Children.Add(Ui.Button("粘贴文本","\uE77F",Edit));
         Quick.Children.Add(Ui.Button("同步示例","\uE895",OpenSyncSample,"在临时副本中预览同步与冲突处理"));
+        var batch=Ui.Button("批量比较","\uE8FD",()=>OpenBatch(),"管理多组比较任务 (Ctrl+B)");
+        batch.Background=A.Selection;Quick.Children.Add(batch);
+        SetupBatch();
         RuleButton.Click+=async (_,_)=>await EditRulesAsync();
         HideBuild.Click+=(_,_)=>RenderFolder();
         _debounce.Tick+=(_,_)=>{
@@ -89,6 +93,15 @@ public sealed partial class CompareView : UserControl
         SetupFolders();SetupText();SetupMerge();SetupEngineering();SetupImages();SetupTools();SetupSync();SetupThree();
         Advanced.Children.Add(Ui.Button("资源管理器右键菜单","\uE8B7",async ()=>await _window.ShowExplorerAsync()));
         Advanced.Children.Add(Ui.Button("数据示例","\uE80A",()=>_window.OpenDocuments(this),"比较 Excel、CSV、ZIP、JSON 和 XML 示例"));
+        foreach(var button in Quick.Children.Concat(Advanced.Children).OfType<Button>())
+        {
+            button.Width=114;button.Height=38;
+            if(button.Content is StackPanel panel&&panel.Children.Last() is TextBlock label&&label.Text=="资源管理器右键菜单")
+            {
+                ToolTipService.SetToolTip(button,label.Text);
+                label.Text="右键菜单";
+            }
+        }
         RefreshTheme();
         Display(Page.Home);
         LoadRecent();
@@ -138,6 +151,7 @@ public sealed partial class CompareView : UserControl
         Status.Foreground=A.Text;
         RefreshPaint();
         RefreshEngineering();
+        if(InBatch)RenderBatch();
         RefreshImages();
         RefreshSyncTheme();
         RefreshThreeTheme();
@@ -157,6 +171,7 @@ public sealed partial class CompareView : UserControl
         HomeScroll.Visibility=Welcome.Visibility=Visible(page==Page.Home); Editing.Visibility=Visible(input);
         DirectoryPanel.Visibility=Visible(folder);FilePanel.Visibility=Visible(file&&!InEngineering&&!InImages);
         SyncPanel.Visibility=Visible(InSync);
+        BatchPanel.Visibility=BatchModePicker.Visibility=BatchAdd.Visibility=Visible(InBatch);
         ThreePanel.Visibility=Visible(InThree);
         Paths.Visibility=RefreshButton.Visibility=Visible(!InThree);
         CommandBar.Margin=InThree?new(12,10,14,10):new(14,5,14,5);
@@ -193,6 +208,7 @@ public sealed partial class CompareView : UserControl
             Nav.Children.Add(Ui.Button("合并示例","\uE8AB",OpenMergeSample));
             Status.Text="选择两个文件、两个目录，或直接粘贴两段文本";
         }
+        else if(InBatch)RenderBatch();
         else if(input)
         {
             Actions.Children.Add(Ui.Button("返回","\uE72B",Home));
@@ -211,6 +227,7 @@ public sealed partial class CompareView : UserControl
         DispatcherQueue.TryEnqueue(()=>{
             if(_closed||Visibility!=Visibility.Visible)return;
             if(InSync){SyncRows.Focus(FocusState.Programmatic);return;}
+            if(InBatch){LeftPath.Focus(FocusState.Programmatic);return;}
             if(InThree){(_manualThree?(Control)ResultText:ThreeLines).Focus(FocusState.Programmatic);return;}
             Control c=_page switch {Page.Folders=>Entries,Page.File when InImages=>ModeButton,Page.File when InEngineering=>EngineeringRows,Page.File when EditingText=>ActiveEditor,Page.File=>Lines,Page.Input=>LeftInput,_=>LeftPath};
             if(c==Lines&&_merge!=null&&HasSelectedBlock)
@@ -263,6 +280,7 @@ public sealed partial class CompareView : UserControl
         if(!on)_changingText=false;
         Busy.IsActive=on;Busy.Visibility=Cancel.Visibility=Visible(on);
         RefreshMerge();
+        if(InBatch)UpdateBatchButtons();
     }
     public void Stop()
     {
@@ -342,7 +360,15 @@ public sealed partial class CompareView : UserControl
         {
             bool left=e.GetPosition(Shell).X<ActualWidth/2;
             var items=await e.DataView.GetStorageItemsAsync();
-            if(items.Count==1&&_page==Page.Home&&items[0].Path.EndsWith(".fluentdiff",StringComparison.OrdinalIgnoreCase))
+            if(InBatch)
+            {
+                if(Working)return;
+                if(items.Count==1&&items[0].Path.EndsWith(".json",StringComparison.OrdinalIgnoreCase))ImportJobs(items[0].Path);
+                else if(items.Count==2)LoadPaths(items[0].Path,items[1].Path);
+                else if(items.Count==1)Place(items[0].Path,left);
+                else AlertUser("每次请拖入一对文件或目录，或导入一个 JSON 任务清单。");
+            }
+            else if(items.Count==1&&_page==Page.Home&&items[0].Path.EndsWith(".fluentdiff",StringComparison.OrdinalIgnoreCase))
                 await _window.ImportSessionAsync(items[0].Path);
             else if(items.Count==3&&_page==Page.Home)ChooseThree(items[0].Path,items[1].Path,items[2].Path);
             else if(items.Count==2)LoadPaths(items[0].Path,items[1].Path);
@@ -387,6 +413,7 @@ public sealed partial class CompareView : UserControl
     void RunPaths()=>RunPaths(null);
     void RunPaths(CompareTab? restore)
     {
+        if(InBatch){AddJob();return;}
         if(BlockReplacement())return;
         Run(async token=>{
             var input=(LeftPath.Text,RightPath.Text);
@@ -420,6 +447,7 @@ public sealed partial class CompareView : UserControl
     }
     async void RefreshCurrent()
     {
+        if(InBatch){RunBatch();return;}
         if(InSync){RebuildSync();return;}
         if(_changingText||EditingText||!await CanLeaveAsync())return;
         if(Dirty)ClearMerge();
@@ -451,6 +479,7 @@ public sealed partial class CompareView : UserControl
     public bool HandleKey(VirtualKey key,bool ctrl,bool shift,bool alt)
     {
         var focus=FocusManager.GetFocusedElement(XamlRoot) as TextBox;
+        if(InBatch)return HandleBatchKey(key,ctrl,focus);
         if(InSync)return HandleSyncKey(key,ctrl,alt);
         if(IsSaving)return true;
         if(InThree)return HandleThreeKey(key,ctrl,alt);

@@ -108,12 +108,16 @@ public sealed partial class CompareView
             await LoadImages(token);
             return;
         }
-        if(_autoMode&&_mode==FileModeChoice.Binary)
+        if(_left!=null&&_right!=null&&_mode is FileModeChoice.Text or FileModeChoice.Binary)
         {
             var a=_left!;var b=_right!;
             bool within=await Task.Run(()=>WithinBinaryLimit(a,b),token);
             token.ThrowIfCancellationRequested();
-            if(!within)_mode=FileModeChoice.Text;
+            if(!within)
+            {
+                _largeText=_mode==FileModeChoice.Text&&(!_autoMode||LikelyLargeText(a)&&LikelyLargeText(b));
+                _mode=FileModeChoice.Large;
+            }
         }
         if(_mode!=FileModeChoice.Text)
         {
@@ -156,7 +160,8 @@ public sealed partial class CompareView
             if(_autoMode&&left!=null&&right!=null&&await Task.Run(()=>WithinBinaryLimit(left,right),token))
             {
                 token.ThrowIfCancellationRequested();
-                _mode=FileModeChoice.Binary;
+                _mode=TextComparer.ExceededLineLimit(ex)?FileModeChoice.Large:FileModeChoice.Binary;
+                _largeText=_mode==FileModeChoice.Large;
                 await LoadEngineering(token);
                 return;
             }

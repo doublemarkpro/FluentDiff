@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "jobs": [
+    {
+      "left": "Documents/v1.8/Sensors.xlsx",
+      "right": "Documents/v1.9/Sensors.xlsx",
+      "mode": "table",
+      "byKey": true
+    },
+    {
+      "left": "Documents/v1.8/Channels.csv",
+      "right": "Documents/v1.9/Channels.csv",
+      "mode": "table",
+      "byKey": true
+    },
+    {
+      "left": "Documents/v1.8/Firmware.zip",
+      "right": "Documents/v1.9/Firmware.zip"
+    },
+    {
+      "left": "Documents/v1.8/Device.json",
+      "right": "Documents/v1.9/Device.json"
+    },
+    {
+      "left": "Documents/v1.8/Board.xml",
+      "right": "Documents/v1.9/Board.xml"
+    },
+    {
+      "left": "Sensor_v1.8/Core/main.c",
+      "right": "Sensor_v1.9/Core/main.c",
+      "mode": "text"
+    },
+    {
+      "left": "Sensor_v1.8/Core/sensor.h",
+      "right": "Sensor_v1.9/Core/sensor.h",
+      "mode": "text"
+    },
+    {
+      "left": "Sensor_v1.8/Drivers/uart.c",
+      "right": "Sensor_v1.9/Drivers/uart.c",
+      "mode": "text"
+    },
+    {
+      "left": "Sensor_v1.8/README.md",
+      "right": "Sensor_v1.9/README.md",
+      "mode": "text"
+    },
+    {
+      "left": "Sensor_v1.8/Release/Sensor.bin",
+      "right": "Sensor_v1.9/Release/Sensor.bin",
+      "mode": "bytes"
+    },
+    {
+      "left": "Sensor_v1.8/Core",
+      "right": "Sensor_v1.9/Core",
+      "mode": "folders"
+    }
+  ]
+}
