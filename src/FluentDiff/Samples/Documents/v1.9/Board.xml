@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Board model="A2" version="1.9">
+  <Cpu family="STM32" clockMHz="96" />
+  <Serial name="USART2" baud="460800" />
+  <Adc bits="12" gain="4">
+    <Pin id="1">PA0</Pin>
+    <Pin id="2">PA1</Pin>
+    <Pin id="3">PB1</Pin>
+  </Adc>
+  <Power>
+    <Mode>sleep</Mode>
+    <Timeout unit="ms">50</Timeout>
+  </Power>
+  <Wake source="RTC" />
+</Board>

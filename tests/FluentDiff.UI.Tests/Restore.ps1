@@ -11,7 +11,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-if (!$Exe) { $Exe = Join-Path $PSScriptRoot '..\..\artifacts\FluentDiff-0.7.0-win-x64\FluentDiff.exe' }
+if (!$Exe) { $Exe = Join-Path $PSScriptRoot '..\..\artifacts\FluentDiff-0.8.0-win-x64\FluentDiff.exe' }
 $file = Get-Item -LiteralPath $Exe
 if ($file.PSIsContainer -or $file.Name -ne 'FluentDiff.exe') {
     throw 'Pass the path to FluentDiff.exe via -Exe.'

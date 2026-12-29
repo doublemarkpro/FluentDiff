@@ -23,6 +23,8 @@ public sealed partial class CompareView
                 Selected:(Entries.SelectedItem as FolderRow)?.RelativePath);
         }
         if(_left==null||_right==null||_sampleCopies==Path.GetDirectoryName(_left))return null;
+        if(DocumentMode)return new(_mode.ToString(),_left,_right,_rules,OnlyChanges:_only,
+            Search:Search.Text,ByKey:_byKey,Sheet:_sheet,Difference:Math.Max(_resultIndex,0));
         return new(_mode.ToString(),_left,_right,_rules,OnlyChanges:_only,
             LeftEncoding:_textOptions.LeftEncoding,RightEncoding:_textOptions.RightEncoding,
             LeftAddress:_leftBase,RightAddress:_rightBase,Group:_group.ToString(),Image:_imageMode.ToString(),
@@ -44,6 +46,7 @@ public sealed partial class CompareView
             return;
         }
         _mode=Enum.Parse<FileModeChoice>(state.Kind);_autoMode=false;_only=state.OnlyChanges;
+        if(DocumentMode){_byKey=state.ByKey;_sheet=state.Sheet;_documentQuery=state.Search;}
         _textOptions=_rules.Apply(new(LeftEncoding:state.LeftEncoding,RightEncoding:state.RightEncoding));
         _leftBase=state.LeftAddress;_rightBase=state.RightAddress;
         _group=Enum.Parse<MapGroup>(state.Group);
@@ -51,6 +54,10 @@ public sealed partial class CompareView
     }
     void RestorePosition(CompareTab state)
     {
+        if(_document!=null&&state.Difference<_documentRows.Length)
+        {
+            _resultIndex=state.Difference;UpdateDocumentDetail();MarkEngineering(_resultIndex,true);return;
+        }
         if(_comparison is { Hunks.Count:>0 } diff&&state.Difference>0)
             Jump(Math.Min(state.Difference,diff.Hunks.Count-1));
     }

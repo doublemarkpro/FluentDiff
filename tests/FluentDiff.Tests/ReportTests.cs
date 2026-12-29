@@ -21,6 +21,21 @@ public static class ReportTests
             await FormatsAsync(folder.FullName);
             await FailureAsync(folder.FullName);
             await ComparisonsAsync(folder.FullName);
+            var data = new DocumentDiff(DocumentKind.Table, [
+                new("设备", "B2", "secret-value", "=SUM(1,2)", DocumentChange.Changed, "secret-header"),
+                new("设备", "A4", "ignore-me", "ignore-me", DocumentChange.Same),
+                new("设备", "B7", null, "excluded", DocumentChange.RightOnly)]);
+            foreach (var include in new[] { false, true })
+            {
+                var document = ComparisonReports.Document("A", "B", data, data.Rows.Take(2).ToArray(), include);
+                string path = Path.Combine(folder.FullName, $"table-{include}.csv");
+                await ReportExporter.ExportAsync(document, path, ReportFormat.Csv);
+                var body = await File.ReadAllTextAsync(path);
+                if (!body.Contains("B2") || body.Contains("A4") || body.Contains("B7") ||
+                    body.Contains("secret-value") != include || body.Contains("secret-header") != include ||
+                    include && !body.Contains("'=SUM(1,2)"))
+                    throw new InvalidDataException("Table report scope, redaction or CSV formula escaping failed.");
+            }
         }
         finally { folder.Delete(recursive: true); }
     }

@@ -22,7 +22,10 @@ internal static class WorkspaceTests
             var session=new CompareSession("工程开发",1,[first,new("Three",L,R,rule,L+".base"),
                 new("Text",L,R,rule,LeftEncoding:TextCodec.Gbk,OnlyChanges:true),
                 new("Image",L,R,rule,Image:"Overlay",Blend:65),new("Git",L,"source/中文.txt",rule),
-                new("Firmware",L,R,rule,LeftAddress:uint.MaxValue)],DateTimeOffset.UtcNow);
+                new("Firmware",L,R,rule,LeftAddress:uint.MaxValue),
+                new("Table",L,R,rule,OnlyChanges:true,ByKey:true,Sheet:"参数",Difference:5),
+                new("Archive",L,R,rule,Sheet:"Core"),new("Json",L,R,rule,Search:"cfg"),
+                new("Xml",L,R,rule,Search:"@id")],DateTimeOffset.UtcNow);
             store.Checkpoint(session);
             Check(store.Load().Last==null&&!File.Exists(Path.Join(dir.FullName,"workspace.json")));
             store.SaveRule(rule);

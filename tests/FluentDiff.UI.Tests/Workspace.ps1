@@ -6,7 +6,8 @@ Do not supply paths to your own documents. No simulated keystrokes or desktop-wi
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)][string] $Exe
+    [Parameter(Mandatory = $true)][string] $Exe,
+    [switch] $HelpersOnly
 )
 
 Set-StrictMode -Version Latest
@@ -258,6 +259,7 @@ function Assert-FluentDiffLibrary {
 }
 
 Write-Host "Workspace fixtures and captures: $runDir"
+if ($HelpersOnly) { return }
 $app = Start-FluentDiffWorkspace $left $right
 try {
     $window = Get-FluentDiffWindow

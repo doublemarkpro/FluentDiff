@@ -37,6 +37,11 @@ try {
     $required = @('FluentDiff.exe', 'FluentDiff.dll', 'FluentDiff.Core.dll', 'FluentDiff.Engineering.dll', 'FluentDiff.deps.json',
         'FluentDiff.runtimeconfig.json', 'FluentDiff.pri', 'App.xbf', 'MainWindow.xbf', 'CompareView.xbf',
         'Assets\Logo.png', 'Assets\FluentDiff.ico', 'Samples\Images\Board-A.png', 'Samples\Images\Board-B.png')
+    foreach ($ver in 'v1.8','v1.9') {
+        foreach ($sample in 'Sensors.xlsx','Channels.csv','Firmware.zip','Device.json','Board.xml') {
+            $required += "Samples\Documents\$ver\$sample"
+        }
+    }
     foreach ($file in $required) {
         $path = Join-Path $stage $file
         if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {

@@ -140,7 +140,7 @@ public sealed partial class CompareView
         MergeSession? session=null;
         try
         {
-            var pastedL=_paste?LeftInput.Text:"";var pastedR=_paste?RightInput.Text:"";
+            var pastedL=_paste?_entryLeft??LeftInput.Text:"";var pastedR=_paste?_entryRight??RightInput.Text:"";
             bool pasted=_paste;
             result=await Task.Run(async ()=>{
                 if(left!=null)l=await TextFileSnapshot.LoadAsync(left,options.LeftEncoding,token);
@@ -192,8 +192,10 @@ public sealed partial class CompareView
         Abort();
         if(_paste)
         {
-            if(_docL!=null)LeftInput.Text=_docL.Content;
-            if(_docR!=null)RightInput.Text=_docR.Content;
+            if(_entryLeft!=null)LeftInput.Text=_entryLeft;
+            if(_entryRight!=null)RightInput.Text=_entryRight;
+            if(_docL!=null){_entryLeft=null;LeftInput.Text=_docL.Content;}
+            if(_docR!=null){_entryRight=null;RightInput.Text=_docR.Content;}
             ClearMerge();_comparison=null;Lines.ItemsSource=null;
             Edit();return;
         }

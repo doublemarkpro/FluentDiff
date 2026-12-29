@@ -6,7 +6,7 @@ namespace FluentDiff;
 
 public sealed partial class CompareView
 {
-    bool HasReport=>IsFolder?_folders!=null:_page==Page.File&&(_comparison!=null||_maps!=null||_bytes!=null||_pixels!=null);
+    bool HasReport=>IsFolder?_folders!=null:_page==Page.File&&(_comparison!=null||_maps!=null||_bytes!=null||_pixels!=null||_document!=null);
     void SetupReports()
     {
         var flyout=new Flyout();
@@ -21,6 +21,12 @@ public sealed partial class CompareView
                 scope.Content="仅导出当前列表中的项目";
                 scope.IsChecked=_pathFilter!=null;
                 description=(_pathFilter==null?"默认导出完整目录结果。":"已启用路径过滤，取消勾选将导出完整目录。")+"仅列相对路径、大小和状态，排除已识别的敏感项。";
+            }
+            else if(_document!=null)
+            {
+                scope.Content="附上两侧值与说明";
+                scope.IsChecked=_document.Kind==DocumentKind.Archive;
+                description="仅导出当前筛选范围内的差异。工作表名、路径或首列键会写入报告，请检查敏感内容。";
             }
             else if(_pixels is {} image)
             {
@@ -98,6 +104,12 @@ public sealed partial class CompareView
         {
             var rows=option?_visible.ToArray():scan.Rows;
             return new(()=>ComparisonReports.Folder(left,right,rows,scan.Cancelled,option),files,folders);
+        }
+        if(_document is {} document)
+        {
+            if(Search.Text!=_documentQuery){_debounce.Stop();FilterDocument();}
+            var rows=_documentRows;
+            return new(()=>ComparisonReports.Document(left,right,document,rows,option),files,folders);
         }
         if(_pixels is {} image)
         {

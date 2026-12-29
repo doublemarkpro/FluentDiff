@@ -224,7 +224,7 @@ public sealed partial class CompareView
             {
                 (_left,_right)=(_right,_left);
                 (_leftBase,_rightBase)=(_rightBase,_leftBase);
-                if(paste)(LeftInput.Text,RightInput.Text)=(RightInput.Text,LeftInput.Text);
+                if(paste)SwapPasteInputs();
             }
             SetTextPaths();
             _longest=Math.Min(8192,width)*8.05;

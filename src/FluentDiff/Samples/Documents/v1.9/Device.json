@@ -1,0 +1,30 @@
+{
+  "debug": false,
+  "limits": {
+    "max": 105,
+    "min": -20
+  },
+  "model": "Sensor A2",
+  "pins": [
+    "PA0",
+    "PA1",
+    "PB1",
+    "PC1"
+  ],
+  "sampling": {
+    "bits": 12,
+    "filter": "median",
+    "gain": 4,
+    "rate": 500
+  },
+  "serial": {
+    "baud": 460800,
+    "parity": "none",
+    "port": "USART2"
+  },
+  "sleep": {
+    "enabled": true,
+    "seconds": 30
+  },
+  "version": "1.9"
+}

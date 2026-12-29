@@ -1,0 +1,27 @@
+{
+  "model": "Sensor A2",
+  "version": "1.8",
+  "sampling": {
+    "rate": 200,
+    "bits": 12,
+    "filter": "average",
+    "gain": 2
+  },
+  "serial": {
+    "port": "USART2",
+    "baud": 115200,
+    "parity": "none"
+  },
+  "pins": [
+    "PA0",
+    "PA1",
+    "PB0",
+    "PC1"
+  ],
+  "limits": {
+    "min": -20,
+    "max": 85
+  },
+  "debug": true,
+  "legacyId": 209
+}

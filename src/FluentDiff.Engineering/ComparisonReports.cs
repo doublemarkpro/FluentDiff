@@ -16,6 +16,34 @@ public static class ComparisonReports
         new(title, ReportExporter.DisplayName(left), ReportExporter.DisplayName(right), DateTimeOffset.Now,
             description, summary, tables);
 
+    public static DiffReport Document(string left, string right, DocumentDiff data,
+        IReadOnlyList<DocumentRow> visible, bool includeValues)
+    {
+        var title = data.Kind switch
+        {
+            DocumentKind.Archive => "压缩包比较", DocumentKind.Table => "表格比较",
+            DocumentKind.Json => "JSON 结构比较", _ => "XML 结构比较"
+        };
+        var counts = visible.CountBy(x => x.Change).ToDictionary();
+        var summary = new List<KeyValuePair<string, string>> { new("当前列表", Number(visible.Count)) };
+        foreach (var change in Enum.GetValues<DocumentChange>())
+            summary.Add(new(change.Caption(), Number(counts.GetValueOrDefault(change))));
+        var columns = new List<string> { "分组", "路径或单元格", "结果" };
+        if (includeValues) columns.AddRange(["左侧", "右侧", "说明"]);
+        IEnumerable<IReadOnlyList<string>> Details()
+        {
+            foreach (var item in visible)
+            {
+                if (item.Change == DocumentChange.Same) continue;
+                yield return includeValues
+                    ? [item.Group, item.Path, item.Change.Caption(), item.Left ?? "—", item.Right ?? "—", item.Detail]
+                    : [item.Group, item.Path, item.Change.Caption()];
+            }
+        }
+        return Create(title, left, right, data.Note + "。仅列出当前筛选范围内的差异。" +
+            (includeValues ? "含两侧值及说明。" : "未附两侧值。"), summary, [new("差异明细", columns, Details())]);
+    }
+
     public static DiffReport Folder(string left, string right, IReadOnlyList<FolderRow> rows, bool partial, bool filtered)
     {
         static string Status(FolderStatus status) => status switch

@@ -13,7 +13,7 @@ public sealed partial class CompareView
     MapGroup _group;
     MapDelta[] _allDeltas=[],_deltas=[];
     int[] _changeIndices=[];
-    int _mapIndex=-1;
+    int _resultIndex=-1;
     long _scale;
     static string GroupTitle(MapGroup group)=>group switch
     {
@@ -59,7 +59,7 @@ public sealed partial class CompareView
             (query.Length==0||x.Name.Contains(query,StringComparison.OrdinalIgnoreCase))).ToArray();
         _changeIndices=Enumerable.Range(0,_deltas.Length).Where(i=>_deltas[i].Before!=_deltas[i].After).ToArray();
         _scale=Math.Max(1,_deltas.Length>0?Math.Abs(_deltas[0].Change):0);
-        _mapIndex=_deltas.Length>0?0:-1;_engineeringStart=0;
+        _resultIndex=_deltas.Length>0?0:-1;_engineeringStart=0;
         RenderMaps();
     }
     void MemoryMetric(int side,string title,long? before,long? after,long? capacity)
@@ -113,22 +113,22 @@ public sealed partial class CompareView
     {
         UpdateEngineeringCounter();
         string text="— 表示该项未出现在对应的尺寸表中";
-        if(_mapIndex>=0&&_mapIndex<_deltas.Length)
+        if(_resultIndex>=0&&_resultIndex<_deltas.Length)
         {
-            var item=_deltas[_mapIndex];
+            var item=_deltas[_resultIndex];
             string label=item.Before==null?"新增":item.After==null?"移除":item.Change==0?"相同":item.Change>0?"增加":"减少";
             text=$"{item.Name}　　 {label}"+(item.Change==0?"":$" {Math.Abs(item.Change):N0} B");
         }
         EngineeringDetail.Text=text;ToolTipService.SetToolTip(EngineeringDetail,text);
     }
-    void StepMap(int direction)
+    void StepResult(int direction)
     {
         if(_changeIndices.Length==0)return;
-        int current=Array.BinarySearch(_changeIndices,_mapIndex);
+        int current=Array.BinarySearch(_changeIndices,_resultIndex);
         int next=current>=0?current+direction:~current+(direction<0?-1:0);
         next=direction switch{-2=>0,2=>_changeIndices.Length-1,_=>Math.Clamp(next,0,_changeIndices.Length-1)};
-        _mapIndex=_changeIndices[next];
-        UpdateMapDetail();MarkEngineering(_mapIndex,true);
+        _resultIndex=_changeIndices[next];
+        if(_document!=null)UpdateDocumentDetail();else UpdateMapDetail();MarkEngineering(_resultIndex,true);
     }
     Grid MapLine(int index)
     {
@@ -174,7 +174,7 @@ public sealed partial class CompareView
             }
             grid.Tapped+=(_,_)=>{
                 if(index>=_deltas.Length||_deltas[index]!=d)return;
-                _mapIndex=index;UpdateMapDetail();MarkEngineering(index,false);
+                _resultIndex=index;UpdateMapDetail();MarkEngineering(index,false);
             };
         }
         return grid;

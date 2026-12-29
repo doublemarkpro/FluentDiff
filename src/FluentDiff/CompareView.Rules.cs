@@ -7,7 +7,7 @@ public sealed partial class CompareView
     CompareRules _rules=CompareRules.Presets[0];
     PathFilter? _pathFilter;
     bool CanEditRules=>!_window.MergeTool&&(_page is Page.Home or Page.Input or Page.Folders ||
-        _page==Page.File&&!InEngineering&&!InImages&&_binary==null)&&!EditingText&&!IsSaving&&!Working;
+        _page==Page.File&&(!InEngineering||_mode==FileModeChoice.Archive)&&!InImages&&_binary==null)&&!EditingText&&!IsSaving&&!Working;
 
     internal void SetRules(CompareRules rules)
     {
@@ -25,7 +25,7 @@ public sealed partial class CompareView
     void RefreshRulesButton()
     {
         bool active=_rules!=CompareRules.Presets[0];
-        RuleButton.Visibility=Visible(_page is Page.Home or Page.Folders||_page==Page.File&&!InImages&&!InEngineering&&_binary==null&&!EditingText);
+        RuleButton.Visibility=Visible(_page is Page.Home or Page.Folders||_page==Page.File&&!InImages&&(!InEngineering||_mode==FileModeChoice.Archive)&&_binary==null&&!EditingText);
         RuleButton.IsEnabled=CanEditRules;
         RuleButton.Background=active?A.Selection:A.Input;
         RuleButton.Foreground=active?A.Accent:A.Text;
@@ -47,6 +47,7 @@ public sealed partial class CompareView
             }
             SetRules(next);
             if(IsFolder){_debounce.Stop();_filterText=Search.Text;RenderFolder();}
+            else if(_document is {Kind:DocumentKind.Archive})FilterDocument();
             else if(_page==Page.File)ShowComparison();
         }
         catch(Exception ex){AlertUser(ex.Message);}

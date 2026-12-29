@@ -9,7 +9,7 @@ public sealed record CompareTab(string Kind, string Left, string Right, CompareR
     string? Basis=null, bool OnlyChanges=false, bool HideBuild=false, int Categories=0, string Search="",
     int Sort=-1, bool Descending=false, TextCodec LeftEncoding=TextCodec.Auto, TextCodec RightEncoding=TextCodec.Auto,
     uint LeftAddress=0, uint RightAddress=0, string Group="Functions", string Image="Pair",
-    int Blend=50, int Tolerance=0, int Difference=0, string? Selected=null);
+    int Blend=50, int Tolerance=0, int Difference=0, string? Selected=null, bool ByKey=false, string? Sheet=null);
 
 public sealed record CompareSession(string Name, int Active, CompareTab[] Tabs, DateTimeOffset Saved, int Format=1);
 public sealed record WorkspaceState(CompareSession[] Sessions, CompareRules[] Rules,
@@ -46,14 +46,15 @@ public sealed class WorkspaceStore(string directory)
             !path.Any(char.IsControl)&&!path.StartsWith(@"\\.\")&&!path.StartsWith(@"\\?\");
         foreach(var t in session.Tabs)
         {
-            Require(t!=null&&Absolute(t.Left)&&t.Kind is "Folders" or "Text" or "Binary" or "Firmware" or "Map" or "Image" or "Three" or "Git");
+            Require(t!=null&&Absolute(t.Left)&&t.Kind is "Folders" or "Text" or "Binary" or "Firmware" or "Map" or "Image" or "Three" or "Git"
+                or "Archive" or "Table" or "Json" or "Xml");
             if(t.Kind=="Git")
                 Require(!string.IsNullOrWhiteSpace(t.Right)&&t.Right.Length<=32767&&!Path.IsPathRooted(t.Right)&&
                     !t.Right.Contains(':')&&!t.Right.Any(char.IsControl)&&!t.Right.Split('/','\\').Any(x=>x is "" or "." or ".."));
             else Require(Absolute(t.Right));
             Require(t.Kind=="Three"?Absolute(t.Basis):t.Basis==null);
             Require(t.Categories is >=0 and <128&&t.Sort is >=-1 and <=6&&t.Difference is >=0 and <=1500000&&
-                t.Search is { Length:<=4096 } &&t.Selected?.Length is not >32767&&
+                t.Search is { Length:<=4096 } &&t.Selected?.Length is not >32767&&t.Sheet?.Length is not >32767&&
                 t.Blend is >=0 and <=100&&t.Tolerance is >=0 and <=255&&t.Image is "Pair" or "Overlay" or "Difference"&&
                 t.Group is "Functions" or "Variables" or "Modules" or "Sections"&&
                 Enum.IsDefined(t.LeftEncoding)&&Enum.IsDefined(t.RightEncoding));

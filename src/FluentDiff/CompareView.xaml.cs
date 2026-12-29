@@ -50,7 +50,7 @@ public sealed partial class CompareView : UserControl
     public string Caption => (Dirty||EditingText||ThreeDirty?"●  ":"")+(_page switch {
         Page.Three=>(_gitFile==null?"三方":"Git")+" · "+_threeName,
         Page.Home=>"新比较", Page.Input=>"粘贴文本", Page.Folders=>NameOf(_rootL), Page.Sync=>"同步 · "+NameOf(_rootL),
-        _=>_paste?"文本比较":NameOf(_left??_right??"") });
+        _=>_paste?_entryTitle??"文本比较":NameOf(_left??_right??"") });
     public string Description => InThree?string.Join("\n",_threeNames):_paste?"文本比较":LeftPath.Text+"\n"+RightPath.Text;
     static string NameOf(string path) => Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) is {Length:>0} n?n:path;
 
@@ -82,12 +82,13 @@ public sealed partial class CompareView : UserControl
         _debounce.Tick+=(_,_)=>{
             _debounce.Stop();
             if (IsFolder) { _filterText=Search.Text; RenderFolder(); }
-            else if(InEngineering){if(_maps!=null)FilterMap();}
+            else if(InEngineering){if(_document!=null)FilterDocument();else if(_maps!=null)FilterMap();}
             else if (_page==Page.File) FindNext(true);
         };
         Search.TextChanged+=(_,_)=>{if(!_changing){_debounce.Stop();_debounce.Start();}};
         SetupFolders();SetupText();SetupMerge();SetupEngineering();SetupImages();SetupTools();SetupSync();SetupThree();
         Advanced.Children.Add(Ui.Button("资源管理器右键菜单","\uE8B7",async ()=>await _window.ShowExplorerAsync()));
+        Advanced.Children.Add(Ui.Button("数据示例","\uE80A",()=>_window.OpenDocuments(this),"比较 Excel、CSV、ZIP、JSON 和 XML 示例"));
         RefreshTheme();
         Display(Page.Home);
         LoadRecent();
@@ -239,6 +240,11 @@ public sealed partial class CompareView : UserControl
     }
     void CompareInput()
     {
+        if(_page==Page.Input)
+        {
+            if(_entryLeft!=null&&EditorText(LeftInput.Text)!=EditorText(_entryLeft))_entryLeft=null;
+            if(_entryRight!=null&&EditorText(RightInput.Text)!=EditorText(_entryRight))_entryRight=null;
+        }
         _paste=true;_left=_right=null;ResetEngineering();
         _textOptions=_rules.Apply(new());ShowComparison();
     }
@@ -368,6 +374,7 @@ public sealed partial class CompareView : UserControl
     }
     void ClearData()
     {
+        _entryTitle=_entryLeft=_entryRight=null;
         ClearThree();
         ClearSync();
         ClearMerge();_rescan=false;
@@ -424,7 +431,7 @@ public sealed partial class CompareView : UserControl
     {
         if(InSync||_work!=null||EditingText||IsSaving)return;
         if(_merge!=null){Recompare(m=>m.Swap(),swap:true);return;}
-        if(_paste)(LeftInput.Text,RightInput.Text)=(RightInput.Text,LeftInput.Text);
+        if(_paste)SwapPasteInputs();
         if(_page==Page.File)
         {
             (_left,_right)=(_right,_left);
@@ -482,6 +489,7 @@ public sealed partial class CompareView : UserControl
         else if(key==VirtualKey.Enter&&(focus==LeftPath||focus==RightPath)&&!_paste)RunPaths();
         else if(key==VirtualKey.Enter&&InEngineering&&(focus==_offsetL||focus==_offsetR))ApplyOffsets();
         else if(key==VirtualKey.Enter&&InEngineering&&focus==Search)SearchEngineering();
+        else if(key==VirtualKey.Enter&&_document!=null)return OpenFocusedItem();
         else if(key==VirtualKey.Enter&&focus==Search&&!IsFolder)FindNext(false);
         else if(key==VirtualKey.Enter&&IsFolder)OpenEntry();
         else if(ctrl&&key==VirtualKey.D&&_page==Page.File)ToggleOnly();

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Board model="A2" version="1.8">
+  <Cpu family="STM32" clockMHz="72" />
+  <Serial name="USART2" baud="115200" />
+  <Adc bits="12" gain="2">
+    <Pin id="1">PA0</Pin>
+    <Pin id="2">PA1</Pin>
+    <Pin id="3">PB0</Pin>
+  </Adc>
+  <Power>
+    <Mode>normal</Mode>
+    <Timeout unit="ms">30</Timeout>
+  </Power>
+  <Legacy enabled="true" />
+</Board>
